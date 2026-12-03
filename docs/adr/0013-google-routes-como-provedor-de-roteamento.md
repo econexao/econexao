@@ -89,3 +89,17 @@ chamada real ou produção é autorizada automaticamente por este ADR.
   `ENABLE_DYNAMIC_ROUTING=false`. Produção e chamadas reais permanecem proibidas.
 - Permanecem pendentes: secret no backend de staging, política/termos públicos,
   verificação de Google Maps nas plataformas e autorização separada do smoke.
+
+## Registro complementar — mapa Web para navegação
+
+Em 03/12/2026, o owner autorizou uma chave separada para exibição do mapa Google
+no navegador, restrita ao domínio do aplicativo e à Maps JavaScript API. A chave
+de Routes permanece no backend. O mapa Web é destinado à visualização de trajetos
+dinâmicos do Google; o mapa territorial existente mantém sua separação.
+
+A autorização preserva a proibição de novos gastos: não habilitar o mapa em um
+ambiente remoto antes de verificar o consumo agregado da conta de faturamento e
+configurar um limite efetivo de carregamentos compatível com a franquia gratuita.
+Uma chave de navegador não é segredo, mas deve ter restrições de aplicação e API;
+nenhuma chave de servidor deve ser reutilizada nela. A configuração pública Web
+usa `EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` e sua ausência deixa o mapa indisponível.
