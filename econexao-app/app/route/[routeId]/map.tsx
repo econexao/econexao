@@ -8,6 +8,7 @@ import { AppHeader } from '../../../src/components/common/AppHeader';
 import { Badge } from '../../../src/components/common/Badge';
 import { CategoryFilters } from '../../../src/components/catalog/CategoryFilters';
 import { MapAdapter } from '../../../src/components/map/MapAdapter';
+import { GoogleNavigationMap } from '../../../src/components/map/GoogleNavigationMap';
 import { GooglePlacePhoto } from '../../../src/components/common/GooglePlacePhoto';
 import { EmptyStateView, ErrorStateView, LoadingView } from '../../../src/components/common/UIStateViews';
 import { useRouteActorsQuery, useRouteDetailQuery, useRouteMapQuery } from '../../../src/hooks/queries';
@@ -803,12 +804,15 @@ export default function MapScreen() {
           </View>
         )}
         {locationEstimate && isDynamicRoutingEnabled ? (
-          <View style={styles.estimateResult}>
+          <View style={styles.navigationResult}>
             {locationEstimate.provider === 'google_routes' ? (
-              <GoogleRoutesMapNotice distanceMeters={locationEstimate.distance_m} durationSeconds={locationEstimate.duration_s} />
+              <GoogleNavigationMap route={locationEstimate} userLocation={userLocation} />
             ) : (
               <Text style={styles.estimateDetail}>Simulação de desenvolvimento: ~{Math.round(locationEstimate.duration_s / 60)} min · {(locationEstimate.distance_m / 1000).toFixed(1)} km. Não representa um trajeto real.</Text>
             )}
+            <View style={styles.navigationPanel}>
+            <Text style={styles.navigationMetric} accessibilityLiveRegion="polite">~{Math.round(locationEstimate.duration_s / 60)} min · {(locationEstimate.distance_m / 1000).toFixed(1)} km</Text>
+            {locationEstimate.provider === 'google_routes' && <Image source={require('../../../assets/images/google-maps-attribution.png')} style={styles.navigationAttribution} resizeMode="contain" accessibilityLabel="Google Maps" />}
             <Text style={styles.estimateDetail}>Estimativa para carro a partir da posição obtida, sem trânsito em tempo real.</Text>
             <Text style={styles.estimateDetail} accessibilityLiveRegion="polite">{trackingEnabled ? (trackingStatus !== 'watching' ? 'Iniciando acompanhamento...' : estimateLoading ? 'Atualizando estimativa...' : 'Acompanhamento ativo em primeiro plano. A atualização ocorre após pelo menos 30 segundos e 100 metros de movimento.') : 'Inicie o acompanhamento para atualizar a estimativa durante o trajeto.'}</Text>
             {trackingEnabled && estimateError && <Text style={styles.estimateDetail}>O último valor exibido não está atualizado.</Text>}
@@ -819,6 +823,7 @@ export default function MapScreen() {
             <TouchableOpacity onPress={() => { if (trackingEnabledRef.current) stopTracking(); else { estimateGenerationRef.current += 1; setLocationEstimate(null); } }} style={styles.estimateButton} {...makeAccessibleButton('Voltar ao mapa')}>
               <Text style={styles.estimateButtonText}>Voltar ao mapa</Text>
             </TouchableOpacity>
+            </View>
           </View>
         ) : isGoogleRoutesPreview && ephemeralData?.previewData ? (
           <GoogleRoutesMapNotice
@@ -1348,7 +1353,10 @@ const styles = StyleSheet.create({
     zIndex: 20,
     minHeight: 50,
   },
-  estimateResult: { flex: 1, padding: 20, gap: 12, backgroundColor: theme.colors.surfaceWhite },
+  navigationResult: { flex: 1, position: 'relative' },
+  navigationPanel: { position: 'absolute', top: 16, left: 16, right: 16, maxWidth: 400, padding: 16, gap: 8, borderRadius: theme.radii.xl, backgroundColor: theme.colors.surfaceWhite, ...theme.shadows.card },
+  navigationMetric: { ...theme.typography.headlineSm, color: theme.colors.brandDeep, fontWeight: '700' },
+  navigationAttribution: { width: 98, height: 18, marginHorizontal: 10, marginTop: 10, marginBottom: 5 },
   estimateControl: { position: 'absolute', top: 74, left: 16, right: 16, alignItems: 'flex-start', gap: 8, zIndex: 19 },
   estimateButton: { minHeight: 44, backgroundColor: theme.colors.brandForest, borderRadius: theme.radii.full, justifyContent: 'center', paddingHorizontal: 18 },
   estimateButtonText: { ...theme.typography.labelMd, color: theme.colors.surfaceWhite, fontWeight: '700' },
