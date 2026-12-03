@@ -20,6 +20,7 @@ jest.mock('@expo/vector-icons', () => ({
 jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(),
   useRouter: jest.fn(),
+  useFocusEffect: (callback: () => void | (() => void)) => require('react').useEffect(callback, [callback]),
 }));
 
 jest.mock('../../hooks/queries', () => ({
@@ -32,7 +33,13 @@ jest.mock('../../hooks/queries', () => ({
 jest.mock('../../auth/locationConsent', () => ({
   hasValidLocationConsent: jest.fn(),
   saveLocationConsent: jest.fn(),
-  CURRENT_LOCATION_POLICY_VERSION: '2026-09-04',
+  subscribeLocationConsentRevocation: jest.fn(() => () => {}),
+  LOCATION_CONSENT_STORAGE_KEY: 'econexao_location_consent_v1',
+  CURRENT_LOCATION_POLICY_VERSION: '2026-12-03',
+}));
+
+jest.mock('../../hooks/useForegroundLocationTracking', () => ({
+  useForegroundLocationTracking: jest.fn(() => ({ status: 'idle' })),
 }));
 
 jest.mock('@tanstack/react-query', () => {
@@ -94,6 +101,7 @@ jest.mock('../../api/client', () => {
       }),
       previewRoute: jest.fn().mockResolvedValue({
         data: {
+          provider: 'google_routes',
           distance_m: 10000,
           duration_s: 600,
           bounds: { min_lat: -2.5, max_lat: -2.4, min_lng: -54.9, max_lng: -54.7 },
@@ -780,6 +788,55 @@ describe('MapScreen actor sheet (ECO-0905)', () => {
       });
     });
 
+    it('starts only explicitly and ignores a late recalculation after stopping', async () => {
+      (Location.getCurrentPositionAsync as jest.Mock).mockResolvedValue({ coords: { latitude: -2.6, longitude: -54.9, accuracy: 10 } });
+      const { apiClient } = require('../../api/client');
+      const { useForegroundLocationTracking } = require('../../hooks/useForegroundLocationTracking');
+      let tree!: TestRenderer.ReactTestRenderer;
+      await act(async () => { currentRenderer = tree = TestRenderer.create(<MapScreen />); });
+      await act(async () => tree.root.findByProps({ accessibilityLabel: 'Mostrar minha localização no mapa' }).props.onPress());
+      await act(async () => tree.root.findByProps({ accessibilityLabel: 'Calcular tempo até o destino' }).props.onPress());
+      expect(useForegroundLocationTracking.mock.calls.at(-1)[0].enabled).toBe(false);
+      await act(async () => tree.root.findByProps({ accessibilityLabel: 'Iniciar acompanhamento' }).props.onPress());
+      expect(useForegroundLocationTracking.mock.calls.at(-1)[0].enabled).toBe(true);
+
+      let resolvePreview!: (value: unknown) => void;
+      apiClient.previewRoute.mockImplementationOnce(() => new Promise((resolve) => { resolvePreview = resolve; }));
+      const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31000);
+      await act(async () => { useForegroundLocationTracking.mock.calls.at(-1)[0].onPosition({ latitude: -2.61, longitude: -54.91, accuracy: 10 }); await Promise.resolve(); });
+      expect(apiClient.previewRoute).toHaveBeenCalledTimes(2);
+      const signal: AbortSignal = apiClient.previewRoute.mock.calls.at(-1)[2].signal;
+      await act(async () => tree.root.findByProps({ accessibilityLabel: 'Parar acompanhamento' }).props.onPress());
+      expect(signal.aborted).toBe(true);
+      await act(async () => { resolvePreview({ data: { provider: 'google_routes', distance_m: 200, duration_s: 20 } }); await Promise.resolve(); });
+      expect(tree.root.findAllByProps({ accessibilityLabel: 'Trajeto calculado pelo Google Maps sem exibição sobre o mapa OpenStreetMap' })).toHaveLength(0);
+      expect(tree.root.findAllByProps({ accessibilityLabel: 'Localização do usuário renderizada no mapa' })).toHaveLength(0);
+      now.mockRestore();
+    });
+
+    it('stops and discards position and estimate immediately on consent revocation', async () => {
+      (Location.getCurrentPositionAsync as jest.Mock).mockResolvedValue({ coords: { latitude: -2.6, longitude: -54.9, accuracy: 10 } });
+      const consent = require('../../auth/locationConsent');
+      const { useForegroundLocationTracking } = require('../../hooks/useForegroundLocationTracking');
+      let tree!: TestRenderer.ReactTestRenderer;
+      await act(async () => { currentRenderer = tree = TestRenderer.create(<MapScreen />); });
+      await act(async () => tree.root.findByProps({ accessibilityLabel: 'Mostrar minha localização no mapa' }).props.onPress());
+      await act(async () => tree.root.findByProps({ accessibilityLabel: 'Calcular tempo até o destino' }).props.onPress());
+      await act(async () => tree.root.findByProps({ accessibilityLabel: 'Iniciar acompanhamento' }).props.onPress());
+      expect(useForegroundLocationTracking.mock.calls.at(-1)[0].enabled).toBe(true);
+      const { apiClient } = require('../../api/client');
+      apiClient.previewRoute.mockRejectedValueOnce(new Error('offline'));
+      const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31000);
+      await act(async () => { useForegroundLocationTracking.mock.calls.at(-1)[0].onPosition({ latitude: -2.61, longitude: -54.91, accuracy: 10 }); await Promise.resolve(); });
+      expect(tree.root.findAllByType(Text).some((node) => node.props.children === 'O último valor exibido não está atualizado.')).toBe(true);
+      now.mockRestore();
+      await act(async () => consent.subscribeLocationConsentRevocation.mock.calls.at(-1)[0]());
+      expect(useForegroundLocationTracking.mock.calls.at(-1)[0].enabled).toBe(false);
+      expect(tree.root.findAllByProps({ accessibilityLabel: 'Localização do usuário renderizada no mapa' })).toHaveLength(0);
+      expect(tree.root.findAllByProps({ accessibilityLabel: 'Trajeto calculado pelo Google Maps sem exibição sobre o mapa OpenStreetMap' })).toHaveLength(0);
+      expect(tree.root.findByProps({ accessibilityRole: 'alert' })).toBeDefined();
+    });
+
     it('shows user location on map when user is within route bounds and consent is valid', async () => {
       (hasValidLocationConsent as jest.Mock).mockResolvedValue(true);
       (Location.getCurrentPositionAsync as jest.Mock).mockResolvedValue({
@@ -807,6 +864,14 @@ describe('MapScreen actor sheet (ECO-0905)', () => {
       expect(userLocNode).toBeDefined();
       expect(userLocNode.props.children).toContain('-2.6');
       expect(announceSpy).toHaveBeenCalledWith('Sua localização foi exibida no mapa da rota.');
+      const calculate = root.findByProps({ accessibilityLabel: 'Calcular tempo até o destino' });
+      await act(async () => calculate.props.onPress());
+      expect(root.findByProps({ accessibilityLabel: 'Trajeto calculado pelo Google Maps sem exibição sobre o mapa OpenStreetMap' })).toBeDefined();
+      await act(async () => root.findByProps({ accessibilityLabel: 'Voltar ao mapa' }).props.onPress());
+      const { apiClient } = require('../../api/client');
+      apiClient.previewRoute.mockRejectedValueOnce(new Error('offline'));
+      await act(async () => root.findByProps({ accessibilityLabel: 'Calcular tempo até o destino' }).props.onPress());
+      expect(root.findByProps({ accessibilityRole: 'alert' }).props.children).toContain('Não foi possível calcular');
     });
 
     it('warns without altering route or bounds when user location is outside route bounds', async () => {
@@ -866,7 +931,7 @@ describe('MapScreen actor sheet (ECO-0905)', () => {
 
       // Consent modal should be visible
       const consentModal = root.find(
-        (node) => node.props.accessibilityLabel === 'Consentimento de localização dinâmica'
+        (node) => node.props.accessibilityLabel === 'Consentimento para Localizacao Dinamica e Rotas'
       );
       expect(consentModal).toBeDefined();
       expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
@@ -876,7 +941,7 @@ describe('MapScreen actor sheet (ECO-0905)', () => {
         (node) => node.props.accessibilityLabel === 'Declaro que tenho 18 anos ou mais.'
       );
       const lgpdCheckbox = root.find(
-        (node) => node.props.accessibilityLabel === 'Li e concordo com o tratamento temporário da minha localização para calcular este trajeto.'
+        (node) => node.props.accessibilityLabel === 'Concordo com o uso da minha localização para calcular o trajeto e atualizar minha posição quando eu iniciar o acompanhamento.'
       );
       await act(async () => adultCheckbox.props.onPress());
       await act(async () => lgpdCheckbox.props.onPress());

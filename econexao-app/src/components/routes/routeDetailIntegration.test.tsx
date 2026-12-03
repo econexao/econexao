@@ -78,7 +78,7 @@ jest.mock('../../hooks/queries', () => ({
 jest.mock('../../auth/locationConsent', () => ({
   hasValidLocationConsent: jest.fn(),
   saveLocationConsent: jest.fn(),
-  CURRENT_LOCATION_POLICY_VERSION: '2026-09-04',
+  CURRENT_LOCATION_POLICY_VERSION: '2026-12-03',
 }));
 
 jest.mock('../../state/useAppContext', () => {

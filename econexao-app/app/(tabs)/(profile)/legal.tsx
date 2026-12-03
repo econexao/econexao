@@ -110,7 +110,7 @@ export default function LegalAndPrivacyScreen() {
             </Text>
           </View>
           <Text style={[styles.noticeText, { color: '#92400E' }]}>
-            Esta política reflete as regras aprovadas pelo proprietário do projeto (04/09/2026) para desenvolvimento local e validação. Os dados de identificação cadastral formal do controlador estão pendentes de preenchimento antes da publicação final em produção.
+            Esta política reflete as regras aprovadas pelo proprietário do projeto para desenvolvimento local e validação. Os dados de identificação cadastral formal do controlador estão pendentes de preenchimento antes da publicação final em produção.
           </Text>
         </View>
 
@@ -168,7 +168,7 @@ export default function LegalAndPrivacyScreen() {
             Segurança, Transporte e Descarte (Zero Persistência)
           </Text>
           <Text style={[styles.paragraph, theme.typography.bodySm, { color: theme.colors.onSurfaceVariant }]}>
-            As coordenadas trafegam criptografadas exclusivamente no corpo (POST body) de requisições HTTPS. O ECOnexão não persiste coordenadas em banco de dados, nem as registra em arquivos de log, URLs ou métricas. Os dados são mantidos apenas em memória volátil e descartados imediatamente após o cálculo ou erro.
+            As coordenadas enviadas para cálculo trafegam no corpo de requisições HTTPS. O ECOnexão não as persiste em banco de dados, logs, URLs ou métricas. Durante o acompanhamento, ficam temporariamente na memória do dispositivo e são descartadas ao encerrá-lo.
           </Text>
 
           {/* Proibições Absolutas */}
@@ -176,7 +176,7 @@ export default function LegalAndPrivacyScreen() {
             Vedações Absolutas
           </Text>
           <Text style={[styles.paragraph, theme.typography.bodySm, { color: theme.colors.onSurfaceVariant }]}>
-            É terminantemente vedado o rastreamento contínuo em segundo plano, perfilamento comercial ou publicidade comportamental com base na sua localização.
+            O acompanhamento só ocorre em primeiro plano após você iniciá-lo e pode ser interrompido. Não há rastreamento em segundo plano, perfilamento comercial ou publicidade comportamental com base na localização.
           </Text>
 
           {/* Compartilhamento Google */}
@@ -184,7 +184,7 @@ export default function LegalAndPrivacyScreen() {
             Compartilhamento com a Google Routes API
           </Text>
           <Text style={[styles.paragraph, theme.typography.bodySm, { color: theme.colors.onSurfaceVariant }]}>
-            Para calcular o trajeto sugerido, as coordenadas são enviadas de servidor para servidor à Google Routes API (ComputeRoutes Essentials). O processamento sujeita-se aos termos do Google e pode envolver transferência internacional de dados para essa finalidade específica.
+            Para calcular ou atualizar o trajeto, as coordenadas são enviadas pelo servidor à Google Routes API (ComputeRoutes Essentials). Durante o acompanhamento, o envio pode se repetir. O processamento pode envolver transferência internacional de dados.
           </Text>
 
           <View style={styles.linkGroup}>

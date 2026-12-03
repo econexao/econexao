@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet, TouchableOpacity, Pressable, Image, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../../theme/theme';
 import type { RouteSummary } from '../../api/types';
 import { Badge } from '../common/Badge';
@@ -71,7 +72,7 @@ export const CompactRouteCard: React.FC<CompactRouteCardProps> = ({
               <Ionicons name="map-outline" size={36} color={theme.colors.brandSage} />
             </View>
           )}
-          <View style={styles.gradientOverlay} />
+          <LinearGradient colors={['transparent', 'rgba(0,0,0,0.2)', 'rgba(0,0,0,0.88)']} locations={[0.35, 0.65, 1]} style={styles.gradientOverlay} pointerEvents="none" />
 
           <View style={styles.topRow}>
             <View style={styles.badgesContainer}>
@@ -80,8 +81,6 @@ export const CompactRouteCard: React.FC<CompactRouteCardProps> = ({
               {isUnavailable && <Badge type="temporarilyUnavailable" label="Temporariamente indisponível" />}
             </View>
           </View>
-        </View>
-
         <View style={styles.contentContainer}>
           <Text style={styles.title} numberOfLines={1}>
             {displayTitle}
@@ -89,12 +88,13 @@ export const CompactRouteCard: React.FC<CompactRouteCardProps> = ({
 
           <View style={styles.footerRow}>
             <View style={styles.infoBadge}>
-              <Ionicons name="navigate-outline" size={13} color={theme.colors.brandSage} />
+              <Ionicons name="location-sharp" size={14} color={theme.colors.onPrimaryContainer} />
               <Text style={styles.infoText} numberOfLines={1}>
                 {[displayCity, route.state_code].filter(Boolean).join(', ')}
               </Text>
             </View>
           </View>
+        </View>
         </View>
       </Pressable>
 
@@ -112,7 +112,7 @@ export const CompactRouteCard: React.FC<CompactRouteCardProps> = ({
           <Ionicons
             name={isFavorite ? 'bookmark' : 'bookmark-outline'}
             size={18}
-            color={isFavorite ? theme.colors.brandForest : theme.colors.onSurfaceVariant}
+            color="#FFFFFF"
           />
         </TouchableOpacity>
       )}
@@ -136,10 +136,10 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   imageContainer: {
-    height: 150,
+    height: 206,
     width: '100%',
     position: 'relative',
-    backgroundColor: theme.colors.surfaceContainerLow,
+    backgroundColor: theme.colors.brandDeep,
     justifyContent: 'space-between',
     padding: 8,
   },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.surfaceContainerLow,
+    backgroundColor: theme.colors.brandForest,
   },
   gradientOverlay: {
     position: 'absolute',
@@ -164,7 +164,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(28, 59, 15, 0.15)',
   },
   topRow: {
     flexDirection: 'row',
@@ -185,7 +184,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: theme.radii.full,
-    backgroundColor: 'rgba(249, 250, 247, 0.92)',
+    backgroundColor: 'rgba(0, 0, 0, 0.68)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 20,
@@ -202,7 +201,7 @@ const styles = StyleSheet.create({
   },
   title: {
     ...theme.typography.titleMd,
-    color: theme.colors.brandDeep,
+    color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 15,
     lineHeight: 20,
@@ -219,7 +218,8 @@ const styles = StyleSheet.create({
   },
   infoText: {
     ...theme.typography.labelSm,
-    color: theme.colors.onSurfaceVariant,
+    color: theme.colors.onPrimaryContainer,
     fontSize: 12,
+    fontWeight: '700',
   },
 });

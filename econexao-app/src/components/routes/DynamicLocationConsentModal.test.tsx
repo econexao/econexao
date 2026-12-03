@@ -90,7 +90,7 @@ describe('DynamicLocationConsentModal', () => {
     });
 
     const lgpdCheckbox = root!.root.findAllByType(TouchableOpacity).find(
-      (b) => b.props.accessibilityLabel === 'Li e concordo com o tratamento temporário da minha localização para calcular este trajeto.'
+      (b) => b.props.accessibilityLabel === 'Concordo com o uso da minha localização para calcular o trajeto e atualizar minha posição quando eu iniciar o acompanhamento.'
     );
     act(() => {
       lgpdCheckbox?.props.onPress();
@@ -119,7 +119,7 @@ describe('DynamicLocationConsentModal', () => {
       (b) => b.props.accessibilityLabel === 'Declaro que tenho 18 anos ou mais.'
     );
     const lgpdCheckbox = root!.root.findAllByType(TouchableOpacity).find(
-      (b) => b.props.accessibilityLabel === 'Li e concordo com o tratamento temporário da minha localização para calcular este trajeto.'
+      (b) => b.props.accessibilityLabel === 'Concordo com o uso da minha localização para calcular o trajeto e atualizar minha posição quando eu iniciar o acompanhamento.'
     );
 
     act(() => {

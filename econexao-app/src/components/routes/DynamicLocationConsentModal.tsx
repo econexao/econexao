@@ -7,6 +7,7 @@ import {
   ScrollView,
   AccessibilityInfo,
   Animated,
+  Image,
 } from 'react-native';
 import * as Linking from 'expo-linking';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,10 +15,7 @@ import { theme } from '../../theme/theme';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { makeAccessibleButton, setAccessibilityFocusSafely } from '../../utils/accessibility';
 import { AccessibleModal } from '../common/AccessibleModal';
-import {
-  CURRENT_LOCATION_POLICY_VERSION,
-  saveLocationConsent,
-} from '../../auth/locationConsent';
+import { saveLocationConsent } from '../../auth/locationConsent';
 
 export interface DynamicLocationConsentModalProps {
   visible: boolean;
@@ -95,7 +93,7 @@ export const DynamicLocationConsentModal: React.FC<DynamicLocationConsentModalPr
 
   const handleOpenPrivacyPolicy = () => {
     AccessibilityInfo.announceForAccessibility('Abrindo informações da Política de Privacidade.');
-    void Linking.openURL(Linking.createURL('/(tabs)/(profile)/legal'));
+    void Linking.openURL(Linking.createURL('/location-policy'));
   };
 
   return (
@@ -109,7 +107,7 @@ export const DynamicLocationConsentModal: React.FC<DynamicLocationConsentModalPr
       accessibilityLabel="Consentimento para Localizacao Dinamica e Rotas"
     >
       <View style={styles.overlay}>
-        <View style={styles.dialogCard} accessible accessibilityLabel="Consentimento de localização dinâmica">
+        <View style={styles.dialogCard} accessibilityLabel="Consentimento de localização dinâmica">
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {/* Header */}
             <View style={styles.headerRow}>
@@ -117,26 +115,15 @@ export const DynamicLocationConsentModal: React.FC<DynamicLocationConsentModalPr
                 <Ionicons name="shield-checkmark" size={24} color={theme.colors.brandForest} />
               </View>
               <Text ref={modalTitleRef} style={styles.title} accessibilityRole="header">
-                Privacidade de Localização
+                Sua localização, sua escolha
               </Text>
             </View>
 
-            <View style={styles.illustration} accessible={false}>
-              <Ionicons name="location" size={30} color={theme.colors.brandForest} />
-              <View style={styles.illustrationLine} />
-              <Ionicons name="shield-checkmark" size={30} color={theme.colors.brandForest} />
-            </View>
+            <Image source={require('../../../assets/images/location-consent-map.png')} style={styles.illustration} resizeMode="contain" accessible={false} />
 
-            {/* Version / Status badge */}
-            <View style={styles.badgeContainer}>
-              <Text style={styles.badgeText}>
-                Versão da política: {CURRENT_LOCATION_POLICY_VERSION}
-              </Text>
-            </View>
-
-            {/* Short base text required by LGPD spec */}
+            {/* Resumo do uso e compartilhamento, antes do aceite explícito. */}
             <Text style={styles.baseText}>
-              Para mostrar seu trajeto, o ECOnexão envia temporariamente sua localização e o destino à Google Routes API. Sua localização não é salva nem registrada em logs pelo ECOnexão. Se preferir, você pode cancelar e usar uma origem fixa.
+              Usamos sua localização para mostrar onde você está. Se iniciar o acompanhamento, sua posição será atualizada enquanto o app estiver em primeiro plano e enviada periodicamente ao Google, junto com o destino, para calcular o trajeto. Você pode parar quando quiser. O ECOnexão não salva suas coordenadas nem as registra em logs. Se preferir, cancele e use uma origem fixa.
             </Text>
 
             {/* Link to full policy */}
@@ -147,7 +134,7 @@ export const DynamicLocationConsentModal: React.FC<DynamicLocationConsentModalPr
               accessibilityRole="link"
             >
               <Ionicons name="document-text-outline" size={16} color={theme.colors.brandForest} />
-              <Text style={styles.policyLinkText}>Ler Política de Privacidade Completa</Text>
+              <Text style={styles.policyLinkText}>Ler política de localização completa</Text>
             </TouchableOpacity>
 
             {/* Checkboxes Area */}
@@ -186,14 +173,14 @@ export const DynamicLocationConsentModal: React.FC<DynamicLocationConsentModalPr
                 }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: hasAgreedTerms }}
-                accessibilityLabel="Li e concordo com o tratamento temporário da minha localização para calcular este trajeto."
+                accessibilityLabel="Concordo com o uso da minha localização para calcular o trajeto e atualizar minha posição quando eu iniciar o acompanhamento."
                 accessibilityHint="Toque para alternar a concordância com o tratamento temporário"
               >
                 <View style={[styles.checkboxBox, hasAgreedTerms && styles.checkboxBoxChecked]}>
                   {hasAgreedTerms && <Ionicons name="checkmark" size={16} color={theme.colors.onPrimary} />}
                 </View>
                 <Text style={styles.checkboxLabel}>
-                  Li e concordo com o tratamento temporário da minha localização para calcular este trajeto.
+                  Concordo com o uso da minha localização para calcular o trajeto e atualizar minha posição quando eu iniciar o acompanhamento.
                 </Text>
               </TouchableOpacity>
             </View>
@@ -269,10 +256,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   illustration: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: 'rgba(51,96,30,0.07)', borderRadius: 20, paddingVertical: 12,
+    alignSelf: 'center', width: 190, height: 112,
   },
-  illustrationLine: { width: 48, borderTopWidth: 2, borderStyle: 'dashed', borderColor: theme.colors.brandSage },
   iconBadge: {
     width: 40,
     height: 40,
@@ -286,21 +271,6 @@ const styles = StyleSheet.create({
     color: theme.colors.brandDeep,
     fontWeight: '700',
     flex: 1,
-  },
-  badgeContainer: {
-    alignSelf: 'flex-start',
-    backgroundColor: theme.colors.surfaceContainerLow,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radii.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(117, 155, 113, 0.2)',
-  },
-  badgeText: {
-    ...theme.typography.labelSm,
-    color: theme.colors.brandForest,
-    fontWeight: '600',
-    fontSize: 11,
   },
   baseText: {
     ...theme.typography.bodyMd,

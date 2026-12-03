@@ -104,9 +104,9 @@ export const RouteCard: React.FC<RouteCardProps> = ({
           )}
         >
           <Ionicons
-            name={isFavorite ? 'heart' : 'heart-outline'}
+            name={isFavorite ? 'bookmark' : 'bookmark-outline'}
             size={20}
-            color={isFavorite ? theme.colors.error : theme.colors.onSurface}
+            color={isFavorite ? theme.colors.brandForest : theme.colors.onSurface}
           />
         </TouchableOpacity>
       )}

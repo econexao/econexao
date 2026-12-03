@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Image, type ImageSourcePropType } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../theme/theme';
 import { makeAccessibleButton } from '../../utils/accessibility';
@@ -22,6 +22,7 @@ interface EmptyStateViewProps {
   message?: string;
   onReset?: () => void;
   resetLabel?: string;
+  illustration?: ImageSourcePropType;
 }
 
 export const EmptyStateView: React.FC<EmptyStateViewProps> = ({
@@ -29,11 +30,12 @@ export const EmptyStateView: React.FC<EmptyStateViewProps> = ({
   message = 'Tente ajustar seus termos de busca ou selecionar outra categoria.',
   onReset,
   resetLabel = 'Limpar Filtros',
+  illustration,
 }) => (
   <View style={styles.container}>
-    <View style={styles.iconCircle}>
+    {illustration ? <Image source={illustration} style={styles.illustration} resizeMode="contain" accessible={false} /> : <View style={styles.iconCircle}>
       <Ionicons name="search-outline" size={32} color={theme.colors.brandSage} />
-    </View>
+    </View>}
     <Text style={styles.title}>{title}</Text>
     <Text style={styles.subtitle}>{message}</Text>
     {onReset && (
@@ -78,6 +80,7 @@ export const ErrorStateView: React.FC<ErrorStateViewProps> = ({
 );
 
 const styles = StyleSheet.create({
+  illustration: { width: 180, height: 120, marginBottom: 12 },
   container: {
     padding: 32,
     alignItems: 'center',

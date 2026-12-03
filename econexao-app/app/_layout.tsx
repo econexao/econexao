@@ -45,7 +45,6 @@ function LayoutContent() {
     </>
   );
 }
-
 function AuthGate({ children }: React.PropsWithChildren) {
   const auth = useContext(AuthContext);
   if (!auth || auth.status === 'initializing') {
@@ -68,6 +67,8 @@ function AuthGate({ children }: React.PropsWithChildren) {
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
+    Allura_400Regular: require('../assets/fonts/allura/Allura-Regular.ttf'),
+    MarckScript_400Regular: require('../assets/fonts/marckscript/MarckScript-Regular.ttf'),
     HankenGrotesk_400Regular,
     HankenGrotesk_500Medium,
     HankenGrotesk_600SemiBold,

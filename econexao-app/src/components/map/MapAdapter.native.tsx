@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, Polyline, type LatLng, type Region } from 'react-native-maps';
 
 import { theme } from '../../theme/theme';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { MapControls } from './MapControls';
 import { SelectedPinCard } from './SelectedPinCard';
 import {
@@ -52,10 +53,16 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
   selectionPinLabel,
   userLocation,
   userLocationLabel,
+  locateRequestId,
   pinCardVariant = 'full',
   actorSummaries,
 }) => {
   const mapRef = useRef<MapView>(null);
+  const reducedMotion = useReducedMotion();
+  useEffect(() => {
+    if (!userLocation || !locateRequestId) return;
+    mapRef.current?.animateToRegion({ ...userLocation, latitudeDelta: 0.02, longitudeDelta: 0.02 }, reducedMotion ? 0 : 300);
+  }, [locateRequestId]);
   const [zoomLevel, setZoomLevel] = useState(12);
   const items = pins ?? actors ?? [];
   const routeCoordinates = useMemo(() => getGeometryCoordinates(geometry), [geometry]);
@@ -291,7 +298,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
             accessibilityRole="image"
             accessibilityLabel={userLocationA11y}
           >
-            <View style={styles.userLocationPin}><Ionicons name="person" size={20} color="#FFFFFF" /></View>
+            <View style={styles.userLocationPin}><Ionicons name="navigate" size={20} color="#FFFFFF" /></View>
           </Marker>
         )}
 

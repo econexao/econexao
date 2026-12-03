@@ -49,6 +49,7 @@ export interface MapAdapterProps {
   selectionPinLabel?: string;
   userLocation?: MapCoordinate | null;
   userLocationLabel?: string;
+  locateRequestId?: number;
   pinCardVariant?: 'full' | 'simple' | 'none';
   actorSummaries?: Array<{
     id: string;

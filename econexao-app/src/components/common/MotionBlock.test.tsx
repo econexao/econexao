@@ -9,6 +9,20 @@ describe('MotionBlock Component (ECO-2701)', () => {
     jest.clearAllMocks();
   });
 
+  it('keeps a delayed hidden block non-interactive and exposes it with reduced motion', () => {
+    const preference = jest.spyOn(useReducedMotionModule, 'useReducedMotion').mockReturnValue(false);
+    let tree: renderer.ReactTestRenderer;
+    act(() => { tree = renderer.create(<MotionBlock startHidden delayMs={500}><Text>Rota</Text></MotionBlock>); });
+    expect(tree!.root.findByType(Animated.View).props.pointerEvents).toBe('none');
+    expect(tree!.root.findByType(Animated.View).props.accessibilityElementsHidden).toBe(true);
+    preference.mockReturnValue(true);
+    act(() => { tree!.update(<MotionBlock startHidden delayMs={500}><Text>Rota</Text></MotionBlock>); });
+    expect(tree!.root.findByType(Animated.View).props.pointerEvents).toBe('auto');
+    expect(tree!.root.findByType(Animated.View).props.accessibilityElementsHidden).toBe(false);
+    act(() => tree!.unmount());
+    preference.mockRestore();
+  });
+
   it('renders children smoothly with entrance animation structure', () => {
     jest.spyOn(useReducedMotionModule, 'useReducedMotion').mockReturnValue(false);
 

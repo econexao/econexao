@@ -15,6 +15,7 @@ import type { RouteSummary } from '../../api/types';
 import { theme } from '../../theme/theme';
 import { makeAccessibleButton } from '../../utils/accessibility';
 import { CompactRouteCard } from './CompactRouteCard';
+import { MotionBlock } from '../common/MotionBlock';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 
@@ -228,23 +229,24 @@ export const RouteCarouselSection: React.FC<RouteCarouselSectionProps> = ({
             contentContainerStyle={styles.carouselContent}
             style={styles.carouselScroller}
           >
-            {routes.map((route) => {
+            {routes.map((route, index) => {
               const isFav =
                 Boolean((route as RouteSummary & { is_favorite?: boolean }).is_favorite) ||
                 (savedRouteIds ? savedRouteIds.has(route.id) : false);
 
               return (
-                <CompactRouteCard
-                  key={route.id}
-                  route={route}
-                  isFavorite={isFav}
-                  style={isDesktop ? styles.cardDesktop : undefined}
-                  onPrefetch={onPrefetchRoute ? () => onPrefetchRoute(route.id) : undefined}
-                  onPress={() => onSelectRoute(route)}
-                  onToggleFavorite={
-                    onToggleFavorite ? () => onToggleFavorite(route, isFav) : undefined
-                  }
-                />
+                <MotionBlock key={route.id} delayMs={Math.min(index, 5) * 120} duration={480}>
+                  <CompactRouteCard
+                    route={route}
+                    isFavorite={isFav}
+                    style={isDesktop ? styles.cardDesktop : undefined}
+                    onPrefetch={onPrefetchRoute ? () => onPrefetchRoute(route.id) : undefined}
+                    onPress={() => onSelectRoute(route)}
+                    onToggleFavorite={
+                      onToggleFavorite ? () => onToggleFavorite(route, isFav) : undefined
+                    }
+                  />
+                </MotionBlock>
               );
             })}
           </ScrollView>
