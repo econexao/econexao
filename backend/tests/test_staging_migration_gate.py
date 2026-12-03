@@ -6,7 +6,9 @@ drift authorization lifecycles, advisors failures, secret redaction, and gate sh
 
 from __future__ import annotations
 
+import json
 import subprocess
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -238,6 +240,31 @@ def test_run_cli_command_nonzero_exit_code() -> None:
         assert "command not found: supabase" in output
 
 
+@pytest.mark.parametrize(("returncode", "includes_stderr"), [(0, False), (1, True)])
+def test_run_cli_command_separates_structured_stdout(
+    returncode: int, includes_stderr: bool
+) -> None:
+    mock_proc = MagicMock(
+        returncode=returncode,
+        stdout='{"migrations":[]}',
+        stderr=f"Connecting to remote database with {VALID_PASS}",
+    )
+    with (
+        patch("shutil.which", return_value="/usr/bin/npx"),
+        patch("subprocess.run", return_value=mock_proc),
+    ):
+        code, output = run_cli_command(
+            args=["npx", "supabase", "migration", "list"],
+            env_vars={},
+            secrets_to_redact=[VALID_PASS],
+            structured_stdout=True,
+        )
+    assert code == returncode
+    assert output.startswith('{"migrations":[]}')
+    assert ("Connecting to remote database" in output) is includes_stderr
+    assert VALID_PASS not in output
+
+
 def test_run_cli_command_timeout_handling() -> None:
     """CLI command timeout is handled safely without crashing."""
     with (
@@ -273,23 +300,70 @@ def test_run_cli_command_generic_exception() -> None:
 # ==============================================================================
 
 
-def test_check_migration_drift_parses_unapplied_migrations_table() -> None:
-    """Verify that unapplied local migrations are parsed from supabase migration list output."""
-    mock_table_output = (
-        "┌────────────────┬────────────────┬────────┐\n"
-        "│ LOCAL          │ REMOTE         │ TIME   │\n"
-        "├────────────────┼────────────────┼────────┤\n"
-        "│ 20260826000001 │ 20260826000001 │ 10:00  │\n"
-        "│ 20260826000002 │                │        │\n"
-        "│ 20260826000003 │ -              │        │\n"
-        "└────────────────┴────────────────┴────────┘\n"
+@pytest.fixture
+def migration_versions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
+    versions = ("20260826000001", "20260826000002")
+    for version in versions:
+        (tmp_path / f"{version}_fixture.sql").write_text("SELECT 1;", encoding="utf-8")
+    monkeypatch.setattr("scripts.staging_migration_gate.MIGRATIONS_DIR", tmp_path)
+    return versions
+
+
+def test_check_migration_drift_parses_unapplied_migrations_json(
+    migration_versions: tuple[str, str],
+) -> None:
+    first, second = migration_versions
+    output = json.dumps(
+        {
+            "migrations": [
+                {"local": first, "remote": first, "time": "2026-08-26 00:00:01"},
+                {"local": second, "remote": "", "time": "2026-08-26 00:00:02"},
+            ],
+            "message": "Migrations listed",
+        }
     )
     with patch(
-        "scripts.staging_migration_gate.run_cli_command", return_value=(0, mock_table_output)
-    ):
+        "scripts.staging_migration_gate.run_cli_command", return_value=(0, output)
+    ) as mock_cli:
         ok, output, unapplied = check_migration_drift(VALID_REF, VALID_PASS, VALID_TOKEN)
-        assert ok is True
-        assert unapplied == ["20260826000002", "20260826000003"]
+    assert ok is True
+    assert unapplied == [second]
+    assert mock_cli.call_args.args[0][-2:] == ["--output-format", "json"]
+    assert mock_cli.call_args.kwargs["structured_stdout"] is True
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        ("unstructured CLI output", "invalid supabase migration list response"),
+        ('{"message":"Migrations listed"}', "missing or empty"),
+        ('{"migrations":[]}', "missing or empty"),
+        (
+            '{"migrations":[{"local":"20260826000001","time":"2026-08-26"}]}',
+            "invalid migration row fields",
+        ),
+        (
+            '{"migrations":[{"local":"","remote":"20260826000001","time":"2026-08-26"}]}',
+            "absent from the checkout",
+        ),
+        (
+            '{"migrations":[{"local":"20260826000001","remote":"20260826000002","time":"2026-08-26"}]}',
+            "does not match",
+        ),
+        (
+            '{"migrations":[{"local":"20260826000001","remote":"20260826000001","time":"2026-08-26"}]}',
+            "does not cover the exact checkout",
+        ),
+    ],
+)
+def test_check_migration_drift_rejects_unverified_history(
+    migration_versions: tuple[str, str], response: str, error: str
+) -> None:
+    with patch("scripts.staging_migration_gate.run_cli_command", return_value=(0, response)):
+        ok, output, unapplied = check_migration_drift(VALID_REF, VALID_PASS, VALID_TOKEN)
+    assert ok is False
+    assert error in output
+    assert unapplied == []
 
 
 def test_check_migration_drift_handles_cli_error() -> None:
@@ -376,13 +450,22 @@ def test_run_gate_drift_detected_with_apply_authorization_apply_fails() -> None:
         mock_advisors.assert_not_called()
 
 
-def test_run_gate_drift_detected_with_apply_authorization_success() -> None:
-    """If apply_migrations=True and apply succeeds, proceeds to advisors and succeeds."""
+@pytest.mark.parametrize(
+    ("post_apply", "expected_code"),
+    [
+        ((True, "in sync", []), 0),
+        ((True, "still pending", ["20260826000001"]), 1),
+        ((False, "unreadable history", []), 1),
+    ],
+)
+def test_run_gate_verifies_history_after_apply(
+    post_apply: tuple[bool, str, list[str]], expected_code: int
+) -> None:
     with (
         patch(
             "scripts.staging_migration_gate.check_migration_drift",
-            return_value=(True, "drift", ["20260826000001"]),
-        ),
+            side_effect=[(True, "pending", ["20260826000001"]), post_apply],
+        ) as mock_drift,
         patch("scripts.staging_migration_gate.link_staging_project", return_value=(True, "linked")),
         patch(
             "scripts.staging_migration_gate.apply_staging_migrations",
@@ -391,7 +474,7 @@ def test_run_gate_drift_detected_with_apply_authorization_success() -> None:
         patch(
             "scripts.staging_migration_gate.check_supabase_advisors",
             return_value=(True, "No issues"),
-        ),
+        ) as mock_advisors,
     ):
         code = run_gate(
             VALID_REF,
@@ -400,7 +483,9 @@ def test_run_gate_drift_detected_with_apply_authorization_success() -> None:
             expected_staging_ref=VALID_REF,
             apply_migrations=True,
         )
-        assert code == 0
+        assert code == expected_code
+        assert mock_drift.call_count == 2
+        assert mock_advisors.called is (expected_code == 0)
 
 
 def test_apply_staging_migrations_cli_success() -> None:
@@ -548,7 +633,8 @@ def test_run_gate_short_circuit_on_invalid_project_ref() -> None:
         mock_advisors.assert_not_called()
 
 
-def test_run_gate_short_circuit_on_drift_check_failure() -> None:
+@pytest.mark.parametrize("apply_migrations", [False, True])
+def test_run_gate_short_circuit_on_drift_check_failure(apply_migrations: bool) -> None:
     """Ensure drift check failure immediately fails and does not execute advisors."""
     with (
         patch(
@@ -556,10 +642,18 @@ def test_run_gate_short_circuit_on_drift_check_failure() -> None:
             return_value=(False, "CLI crashed", []),
         ),
         patch("scripts.staging_migration_gate.link_staging_project", return_value=(True, "linked")),
+        patch("scripts.staging_migration_gate.apply_staging_migrations") as mock_apply,
         patch("scripts.staging_migration_gate.check_supabase_advisors") as mock_advisors,
     ):
-        code = run_gate(VALID_REF, VALID_PASS, VALID_TOKEN, expected_staging_ref=VALID_REF)
+        code = run_gate(
+            VALID_REF,
+            VALID_PASS,
+            VALID_TOKEN,
+            expected_staging_ref=VALID_REF,
+            apply_migrations=apply_migrations,
+        )
         assert code == 1
+        mock_apply.assert_not_called()
         mock_advisors.assert_not_called()
 
 
