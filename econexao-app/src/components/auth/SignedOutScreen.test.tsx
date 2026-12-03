@@ -21,6 +21,10 @@ jest.mock('../../hooks/useAuth', () => ({
   useAuth: jest.fn(),
 }));
 
+jest.mock('../../hooks/useReducedMotion', () => ({
+  useReducedMotion: () => true,
+}));
+
 describe('SignedOutScreen — Tela de Sessão Encerrada e Opções de Login', () => {
   const mockSignInWithGoogle = jest.fn();
   const mockSignInWithPassword = jest.fn();
