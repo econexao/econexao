@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Linking from 'expo-linking';
 
 import { theme } from '../../theme/theme';
@@ -37,7 +37,12 @@ export const GoogleRoutesMapNotice: React.FC<GoogleRoutesMapNoticeProps> = ({
       )}
       accessibilityRole="link"
     >
-      <Text style={styles.attribution}>Google Maps</Text>
+      <Image
+        source={require('../../../assets/images/google-maps-attribution.png')}
+        style={styles.attribution}
+        resizeMode="contain"
+        accessibilityLabel="Google Maps"
+      />
     </TouchableOpacity>
   </View>
 );
@@ -69,9 +74,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   attribution: {
-    ...theme.typography.labelMd,
-    color: theme.colors.brandForest,
-    fontWeight: '700',
-    textDecorationLine: 'underline',
+    width: 98,
+    height: 18,
+    marginTop: 10,
+    marginHorizontal: 10,
+    marginBottom: 5,
   },
 });
