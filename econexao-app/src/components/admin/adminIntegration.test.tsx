@@ -232,6 +232,25 @@ describe('Marco 18 — Admin Shell & Capability Gate Integration Tests', () => {
     expect(auditTab.props.accessibilityRole).toBe('tab');
     expect(auditTab.props.accessibilityState).toEqual({ selected: false });
   });
+
+  test.each([
+    { scope_type: 'global', scope_id: null, capabilities: ['telemetry.read'], visible: true },
+    { scope_type: 'region', scope_id: 'region-id', capabilities: ['telemetry.read'], visible: false },
+    { scope_type: 'global', scope_id: null, capabilities: ['audit.read'], visible: false },
+  ])('shows the telemetry tab only with its global permission ($scope_type $capabilities)', (scope) => {
+    mockUseAdminContextQuery.mockReturnValue({
+      data: { access: { scopes: [{ ...scope, roles: ['admin'] }] } },
+      isLoading: false,
+      isError: false,
+    });
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <AdminShell><AccessDeniedView /></AdminShell>,
+      );
+    });
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Telemetria' }).length > 0).toBe(scope.visible);
+  });
 });
 
 

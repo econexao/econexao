@@ -232,7 +232,13 @@ Listas usarão paginação por cursor. Respostas terão envelope uniforme com `d
 |---|---|---|
 | `GET` | `/actor-categories` | Chips e legenda |
 | `GET` | `/actors/{actor_id}` | Detalhes, contato, horários, acessibilidade, mídia e proveniência pública |
-| `POST` | `/actors/{actor_id}/contact-events` | Telemetria consentida de clique em telefone/site/mapa |
+
+### 7.3.1 Telemetria
+
+| Método | Endpoint | Uso |
+|---|---|---|
+| `POST` | `/telemetry/events` | Conta ações de uso consentidas em Web e Android, incluindo cliques de contato por canal |
+| `GET` | `/admin/telemetry` | Retorna agregados de saúde e uso para administradores globais |
 
 ### 7.4 Usuário e ações
 
@@ -418,7 +424,8 @@ experiência futura mediante atualização desta matriz e dos critérios de acei
 | Card | Abre nova rota `/actor/[actorId]` ou modal endereçável | `GET /actors/{id}` |
 | Coração | Favorito persistente | Endpoint de favorito |
 | Limpar filtros | Restaura consulta padrão | Actors |
-| Telefone/site/Instagram/mapa | Abre destino e registra evento consentido | Actor/contact-events |
+| Telefone/site/mapa | Abre destino e conta o acionamento quando há consentimento de uso | `POST /telemetry/events` |
+| Instagram | Abre destino | — |
 
 ## 12. Segurança, privacidade e políticas
 
@@ -454,6 +461,7 @@ experiência futura mediante atualização desta matriz e dos critérios de acei
 ### Observabilidade
 
 - `request_id` ponta a ponta.
+- O painel interno agrega tráfego, 5xx, 429 e latência p95 por operação, além de uso opt-in por rota e canal de contato. A janela máxima é de 90 dias. Consulte o [ADR 0017](adr/0017-telemetria-agregada.md).
 - Métricas de latência, taxa de erro, cache, ingestão e custo por conector.
 - Alertas para falha de login, aumento de 5xx, pipeline incompleto e orçamento Google.
 - Health endpoints distintos para processo vivo e dependências prontas.

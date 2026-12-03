@@ -12,6 +12,7 @@ import { GoogleNavigationMap } from '../../../src/components/map/GoogleNavigatio
 import { GooglePlacePhoto } from '../../../src/components/common/GooglePlacePhoto';
 import { EmptyStateView, ErrorStateView, LoadingView } from '../../../src/components/common/UIStateViews';
 import { useRouteActorsQuery, useRouteDetailQuery, useRouteMapQuery } from '../../../src/hooks/queries';
+import { useRouteUsage } from '../../../src/hooks/useRouteUsage';
 import { getRouteCoverImage } from '../../../src/components/routes/routeCoverImage';
 import { theme } from '../../../src/theme/theme';
 import { makeAccessibleButton, setAccessibilityFocusSafely } from '../../../src/utils/accessibility';
@@ -113,6 +114,7 @@ export default function MapScreen() {
     q?: string;
   }>();
 
+  const onRouteMapLoaded = useRouteUsage('route_map_loaded', routeId);
   const fallbackRoute = routeId ? `/route/${encodeURIComponent(routeId)}` : '/(tabs)/(routes)';
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -806,7 +808,11 @@ export default function MapScreen() {
         {locationEstimate && isDynamicRoutingEnabled ? (
           <View style={styles.navigationResult}>
             {locationEstimate.provider === 'google_routes' ? (
-              <GoogleNavigationMap route={locationEstimate} userLocation={userLocation} />
+              <GoogleNavigationMap
+                route={locationEstimate}
+                userLocation={userLocation}
+                onMapLoaded={onRouteMapLoaded}
+              />
             ) : (
               <Text style={styles.estimateDetail}>Simulação de desenvolvimento: ~{Math.round(locationEstimate.duration_s / 60)} min · {(locationEstimate.distance_m / 1000).toFixed(1)} km. Não representa um trajeto real.</Text>
             )}
@@ -832,9 +838,11 @@ export default function MapScreen() {
           />
         ) : (
           <MapAdapter
+            key={routeId}
             pins={filteredPins}
             geometry={mapPayload.geometry}
             bounds={activeBounds}
+            onMapLoaded={onRouteMapLoaded}
             selectedActorId={selectedActorId}
             pinCardVariant="none"
             actorSummaries={actorsList}

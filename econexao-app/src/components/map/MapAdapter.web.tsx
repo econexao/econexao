@@ -479,6 +479,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
   bounds,
   selectedActorId,
   onSelectActor,
+  onMapLoaded,
   height = 360,
   showControls = true,
   selectionMode = false,
@@ -646,6 +647,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          eventHandlers={onMapLoaded ? { tileload: onMapLoaded } : undefined}
         />
         <CameraSync bounds={leafletBounds} boundsSignature={boundsSignature} onZoomChange={setZoomLevel} />
         <LocateCamera location={userLocation} requestId={locateRequestId} reducedMotion={prefersReducedMotion} />

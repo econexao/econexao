@@ -724,6 +724,7 @@ A RECONCILIAR: 2 | ADIADA: 13 | BLOQUEADA: 4 | BLOQUEADA POR DADOS: 9 | CANCELAD
 - **Dependências ou sucessoras:** ECO-1701/1703, ECO-1902, ECO-1303/1306..
 - **Conclusão / aceite:** trips/visitas permanecem factuais; visit ownership; consent off=no event; contact validation; backend/frontend full gates/E2E.
 - **Evidência e limite:** Reconciliação RQ-01 registrada em nível local; execução remota completa não demonstrada nesta consolidação. Pausar/retomar/finalizar e histórico consolidados em ECO-2607; comentários fora desta versão.
+- **Telemetria de contatos:** Implementação local contabiliza acionamentos dos botões de telefone, site e mapa por canal na Web e no Android, com aceite específico e revogação no dispositivo. Os testes cobrem ausência de consentimento, revogação durante a preparação do envio e envio sem o identificador do estabelecimento.
 - **Referência:** [finalization/tasks.md](finalization/tasks.md). **Commit:** Não vinculado.
 
 #### ECO-1905 — Expo identity, deep links, env profiles and legal UI
@@ -769,6 +770,7 @@ A RECONCILIAR: 2 | ADIADA: 13 | BLOQUEADA: 4 | BLOQUEADA POR DADOS: 9 | CANCELAD
 - **Dependências ou sucessoras:** ECO-2002/2003, ECO-1404, ECO-1605..
 - **Conclusão / aceite:** Métricas, limites e runbooks Web/API; custos dentro da parcela aprovada de R$ 500/mês; ensaiar fallback, alertas e recuperação.
 - **Evidência e limite:** RQ-02 registrada como aprovada em LOCAL_TEST (150 testes e linters); comprovação operacional completa continua pendente.
+- **Painel de telemetria:** Implementado localmente em `/admin`, com permissão global, histórico de 90 dias e visão de saúde da API e de uso consentido. OpenAPI e tipos gerados verificados. Passaram 492 testes do app, a exportação Android e dois cenários Chrome (desktop e mobile emulado). DDL, permissões, contadores, consultas agregadas e SQL de expiração verificados em PostgreSQL em memória. Execução agendada, advisors e histórico de migration no Supabase permanecem pendentes de validação em ambiente autorizado. [ADR 0017](adr/0017-telemetria-agregada.md).
 - **Referência:** [finalization/tasks.md](finalization/tasks.md). **Commit:** Não vinculado.
 
 #### ECO-2005 — Runner de promoção Pindobal — Fase 2

@@ -18,6 +18,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => require('react').useEffect(callback, [callback]),
   useRouter: jest.fn(),
   useLocalSearchParams: jest.fn(),
 }));

@@ -3,7 +3,11 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import type { RoutePreviewData } from '../../api/types';
 import type { MapCoordinate } from './MapAdapter.types';
 
-type Props = { route: RoutePreviewData; userLocation: MapCoordinate | null };
+type Props = {
+  route: RoutePreviewData;
+  userLocation: MapCoordinate | null;
+  onMapLoaded?: () => void;
+};
 const mapsKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY;
 let mapsPromise: Promise<any> | null = null;
 let mapsAuthFailed = false;
@@ -39,7 +43,7 @@ function loadMaps(): Promise<any> {
   return mapsPromise;
 }
 
-export function GoogleNavigationMap({ route, userLocation }: Props) {
+export function GoogleNavigationMap({ route, userLocation, onMapLoaded }: Props) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const maps = useRef<any>(null);
@@ -80,6 +84,7 @@ export function GoogleNavigationMap({ route, userLocation }: Props) {
     const api = maps.current;
     line.current?.setMap(null);
     if (!route.encoded_polyline) { setStatus('error'); return; }
+    let routeDrawn = false;
     try {
       const path = api.geometry.encoding.decodePath(route.encoded_polyline);
       if (path.length < 2) throw new Error('empty route');
@@ -87,9 +92,23 @@ export function GoogleNavigationMap({ route, userLocation }: Props) {
       const bounds = new api.LatLngBounds();
       path.forEach((point: any) => bounds.extend(point));
       map.current.fitBounds(bounds, { top: 230, left: 40, right: 40, bottom: 40 });
+      routeDrawn = true;
     } catch { setStatus('error'); }
-    return () => { line.current?.setMap(null); };
-  }, [route.encoded_polyline, status]);
+    let tilesListener: { remove: () => void } | undefined;
+    if (onMapLoaded && routeDrawn) {
+      try {
+        tilesListener = api.event?.addListenerOnce(map.current, 'tilesloaded', () => {
+          if (!mapsAuthFailed) onMapLoaded();
+        });
+      } catch {
+        // Map rendering is independent of usage telemetry.
+      }
+    }
+    return () => {
+      tilesListener?.remove();
+      line.current?.setMap(null);
+    };
+  }, [route.encoded_polyline, status, onMapLoaded]);
 
   useEffect(() => {
     if (status !== 'ready' || !map.current || !maps.current || !userLocation) return;

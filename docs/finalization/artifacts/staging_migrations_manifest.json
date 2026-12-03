@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
-  "total_migrations": 39,
-  "generated_at": "2026-09-10T23:43:57.208832+00:00",
+  "total_migrations": 40,
+  "generated_at": "2026-12-03T19:19:21.698944+00:00",
+  "baseline_ref": "checkout local de staging com a migration de telemetria",
   "migrations": [
     {
       "version": "20260811000000",
@@ -275,6 +276,13 @@
       "path": "supabase/migrations/20260919143000_update_region_names_and_brasil_novo.sql",
       "bytes": 997,
       "sha256": "c9202a3003c7cb22fada261c7c3fccbd2712cdc1abf1712773f695c6f3bae902"
+    },
+    {
+      "version": "20261203191021",
+      "filename": "20261203191021_aggregated_telemetry.sql",
+      "path": "supabase/migrations/20261203191021_aggregated_telemetry.sql",
+      "bytes": 2054,
+      "sha256": "eb99f3ac205ac9f2a00eb98e644b4b02a75344ab8c8f6485cf6111671f302c31"
     }
   ]
 }

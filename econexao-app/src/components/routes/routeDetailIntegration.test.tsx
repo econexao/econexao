@@ -43,6 +43,7 @@ jest.mock('../common/GooglePlacePhoto', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (callback: () => void | (() => void)) => require('react').useEffect(callback, [callback]),
   useRouter: jest.fn(),
   useLocalSearchParams: jest.fn(),
 }));

@@ -22,6 +22,7 @@ import {
   getRouteCity,
 } from '../../../src/components/routes/routeCoverImage';
 import { useRouteAlertsQuery, useRouteDetailQuery } from '../../../src/hooks/queries';
+import { useRouteUsage } from '../../../src/hooks/useRouteUsage';
 import { useResponsiveLayout } from '../../../src/hooks/useResponsiveLayout';
 import { theme, useAppTheme } from '../../../src/theme/theme';
 
@@ -77,6 +78,7 @@ export default function RouteDetailScreen() {
   const [showTripModal, setShowTripModal] = useState(false);
   const [isTripSuccess, setIsTripSuccess] = useState(false);
   const detail = useRouteDetailQuery(routeId);
+  useRouteUsage('route_detail_opened', routeId, !detail.isPending && !detail.isError && detail.data?.id === routeId);
 
   const [originId, setOriginId] = useState<string | undefined>(initialOriginId);
   const [previewData, setPreviewData] = useState<RoutePreviewData | null>(null);

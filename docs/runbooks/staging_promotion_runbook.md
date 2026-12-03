@@ -61,12 +61,10 @@ O dry-run local com o dataset `teste-rota` deve reproduzir exatamente os número
 - **Place IDs inventados:** 0 (todos os 737 registros Google legados sem Place ID são preservados como raw sem inventar ID sintético)
 - **Métricas do Reconciliador (registradas separadamente):** 89 matches, sendo 57 candidatos classificados como fuzzy pelo classificador de similaridade.
 
-### 3.3. Verificação de Alinhamento das 25 Migrations SQL (Fonte Única Normativa)
-O schema oficial conta com exatamente 25 migrations em `supabase/migrations/`:
-- De `20260811000000_init_postgis_and_base_schemas.sql` a `20260827221358_eco_2510_remove_legacy_google_photo_persistence.sql`.
-- **Fonte Única Normativa:** O runner resolve e valida o manifesto canônico exclusivamente em `docs/finalization/artifacts/staging_migrations_manifest.json`, extraído do baseline `origin/staging`. Não há duplicidade de cópias nem fallback silencioso.
-- **Validação Estrutural:** O runner valida a estrutura JSON (`schema_version=1`, `total_migrations=25`, campos obrigatórios, hashes de 64 hexadecimais, correspondência estrita de timestamps e nomes de arquivos).
-- **Escopo Fase 1:** O runner verifica estritamente de forma local a integridade das 25 migrations no repositório.
+### 3.3. Verificação de alinhamento das migrations SQL
+
+- O runner usa `docs/finalization/artifacts/staging_migrations_manifest.json` como inventário versionado das migrations esperadas no checkout, inclusive migrations preparadas localmente. O manifesto registra contagem, nomes, tamanhos e hashes SHA-256.
+- Na Fase 1, o runner compara o diretório local com o manifesto e exige correspondência exata de todos os arquivos.
 - **Diferimento Fase 2:** A verificação remota de migration list, ausência de drift de schema e execução de Supabase advisors contra o projeto de staging (`kchzucvrnzwzehfdwzwi`) é parte integrante do preflight read-only da Fase 2, antes de qualquer escrita remota.
 
 ---

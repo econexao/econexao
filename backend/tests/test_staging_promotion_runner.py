@@ -534,10 +534,9 @@ async def test_integration_lock_transaction_with_real_repository_operation() -> 
 
 
 def test_load_canonical_migrations_manifest() -> None:
-    """Baseline manifest must load successfully with 39 migrations."""
+    """Baseline manifest must load with a complete migration inventory."""
     manifest = load_canonical_migrations_manifest()
-    assert manifest["total_migrations"] == 39
-    assert len(manifest["migrations"]) == 39
+    assert len(manifest["migrations"]) == manifest["total_migrations"]
 
 
 def test_validate_manifest_structure_canonical() -> None:
@@ -545,7 +544,7 @@ def test_validate_manifest_structure_canonical() -> None:
     manifest = load_canonical_migrations_manifest()
     validate_manifest_structure(manifest)
     assert manifest["schema_version"] == 1
-    assert manifest["total_migrations"] == 39
+    assert manifest["total_migrations"] > 0
 
 
 def test_validate_manifest_structure_unsupported_schema_version() -> None:
@@ -592,17 +591,17 @@ def test_verify_migrations_alignment_success() -> None:
     info = verify_migrations_alignment(migrations_dir)
     assert info["status"] == "aligned_locally"
     assert info["scope"] == "local_directory_only"
-    assert info["count"] == 39
+    assert info["count"] == load_canonical_migrations_manifest()["total_migrations"]
     assert info["manifest_verified"] is True
 
 
 def test_migrations_identical_to_baseline_manifest() -> None:
-    """Prove that every migration in supabase/migrations matches the origin/staging manifest."""
+    """Prove that every migration in supabase/migrations matches the versioned manifest."""
     migrations_dir = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
     manifest = load_canonical_migrations_manifest()
     sql_files = sorted(migrations_dir.glob("*.sql"), key=lambda f: f.name)
 
-    assert len(sql_files) == 39
+    assert len(sql_files) == manifest["total_migrations"]
     for sql_file, entry in zip(sql_files, manifest["migrations"], strict=True):
         assert sql_file.name == entry["filename"]
         file_bytes = sql_file.read_bytes()
@@ -615,7 +614,7 @@ def test_migrations_identical_to_baseline_manifest() -> None:
 def test_verify_migrations_fails_on_missing_intermediate(tmp_path: Path) -> None:
     """Missing intermediate migration must fail closed."""
     manifest = load_canonical_migrations_manifest()
-    # Create 24 files, omitting one intermediate
+    # Omit one intermediate migration.
     for entry in manifest["migrations"]:
         if entry["version"] == "20260813142447":
             continue
@@ -669,8 +668,8 @@ def test_verify_migrations_fails_on_duplicate_timestamp(tmp_path: Path) -> None:
     """Duplicate 14-digit timestamps must fail closed."""
     (tmp_path / "20260811000000_migration_a.sql").write_bytes(b"SELECT 1;")
     (tmp_path / "20260811000000_migration_b.sql").write_bytes(b"SELECT 1;")
-    # Pad to 39 files
-    for i in range(2, 39):
+    manifest_count = load_canonical_migrations_manifest()["total_migrations"]
+    for i in range(2, manifest_count):
         (tmp_path / f"202608120000{i:02d}_migration.sql").write_bytes(b"SELECT 1;")
 
     with pytest.raises(PreflightVerificationError, match="Duplicidade de versão"):

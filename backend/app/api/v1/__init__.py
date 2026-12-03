@@ -16,6 +16,8 @@ from app.api.v1.newsletter import router as newsletter_router
 from app.api.v1.place_photos import router as place_photos_router
 from app.api.v1.regions import router as regions_router
 from app.api.v1.routes import router as routes_router
+from app.api.v1.telemetry import admin_router as admin_telemetry_router
+from app.api.v1.telemetry import usage_router as usage_telemetry_router
 from app.services.editorial_authorization import bind_editorial_region_scope
 
 api_v1_router = APIRouter()
@@ -25,6 +27,7 @@ api_v1_router.include_router(admin_actors_router, dependencies=admin_dependencie
 api_v1_router.include_router(admin_territorial_router, dependencies=admin_dependencies)
 api_v1_router.include_router(admin_workflow_router, dependencies=admin_dependencies)
 api_v1_router.include_router(admin_media_router, dependencies=admin_dependencies)
+api_v1_router.include_router(admin_telemetry_router, dependencies=admin_dependencies)
 api_v1_router.include_router(health_router)
 
 api_v1_router.include_router(auth_router)
@@ -35,3 +38,4 @@ api_v1_router.include_router(me_router)
 api_v1_router.include_router(place_photos_router)
 api_v1_router.include_router(content_router)
 api_v1_router.include_router(newsletter_router)
+api_v1_router.include_router(usage_telemetry_router)

@@ -69,6 +69,11 @@ import {
 } from "./types";
 import { onlineManager } from '@tanstack/react-query';
 import { Platform } from 'react-native';
+import type { components, paths } from './generated/openapi';
+
+type AdminTelemetryQuery = NonNullable<
+  paths['/api/v1/admin/telemetry']['get']['parameters']['query']
+>;
 
 export class ApiClientError extends Error {
   public readonly status: number;
@@ -537,6 +542,36 @@ export class ApiClient {
 
   public async getAdminContext(options?: { signal?: AbortSignal }): Promise<AdminContextEnvelope> {
     return this.request<AdminContextEnvelope>("/admin/context", { signal: options?.signal }, false, true);
+  }
+
+  public async getAdminTelemetry(
+    days: NonNullable<AdminTelemetryQuery['days']>,
+    platform: NonNullable<AdminTelemetryQuery['platform']>,
+    options?: { signal?: AbortSignal },
+  ): Promise<components['schemas']['TelemetryDashboardEnvelope']> {
+    const params = new URLSearchParams({ days: String(days), platform });
+    return this.request<components['schemas']['TelemetryDashboardEnvelope']>(
+      `/admin/telemetry?${params}`,
+      { signal: options?.signal },
+      false,
+      true,
+    );
+  }
+
+  public async recordTelemetryEvent(
+    payload: components['schemas']['TelemetryEvent'],
+    signal: AbortSignal,
+    canSend: () => boolean,
+  ): Promise<void> {
+    const token = await this.getAccessToken();
+    if (!token || signal.aborted || !canSend()) return;
+
+    await this.request<unknown>('/telemetry/events', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+      signal,
+    });
   }
 
   // ---------------------------------------------------------------------------

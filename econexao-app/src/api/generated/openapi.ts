@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/admin/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar telemetria agregada da plataforma */
+        get: operations["adminTelemetry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telemetry/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar evento de uso agregado com consentimento */
+        post: operations["telemetryEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/context": {
         parameters: {
             query?: never;
@@ -1173,6 +1207,165 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** TelemetryContactUsage */
+        TelemetryContactUsage: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "phone" | "website" | "map";
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "web" | "android";
+            /** Count */
+            count: number;
+        };
+        /** TelemetryDashboard */
+        TelemetryDashboard: {
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            days: components["schemas"]["TelemetryWindow"];
+            health: components["schemas"]["TelemetryHealth"];
+            usage: components["schemas"]["TelemetryUsage"];
+        };
+        /** TelemetryDashboardEnvelope */
+        TelemetryDashboardEnvelope: {
+            data: components["schemas"]["TelemetryDashboard"];
+        };
+        /** TelemetryEvent */
+        TelemetryEvent: {
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "route_detail_opened" | "route_map_loaded" | "contact_phone_clicked" | "contact_website_clicked" | "contact_map_clicked";
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "web" | "android";
+            /**
+             * Consent Version
+             * @constant
+             */
+            consent_version: 1;
+            /** Route Id */
+            route_id?: string | null;
+        };
+        /** TelemetryHealth */
+        TelemetryHealth: {
+            /** Requests */
+            requests: number;
+            /** Server Errors */
+            server_errors: number;
+            /** Rate Limited */
+            rate_limited: number;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** Database Ready */
+            database_ready: boolean;
+            /** Latest At */
+            latest_at: string | null;
+            /** Daily */
+            daily: components["schemas"]["TelemetryHealthDay"][];
+            /** Operations */
+            operations: components["schemas"]["TelemetryOperation"][];
+        };
+        /** TelemetryHealthDay */
+        TelemetryHealthDay: {
+            /** Requests */
+            requests: number;
+            /** Server Errors */
+            server_errors: number;
+            /** Rate Limited */
+            rate_limited: number;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /** TelemetryOperation */
+        TelemetryOperation: {
+            /** Requests */
+            requests: number;
+            /** Server Errors */
+            server_errors: number;
+            /** Rate Limited */
+            rate_limited: number;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** Operation */
+            operation: string;
+        };
+        /** TelemetryRouteUsage */
+        TelemetryRouteUsage: {
+            /**
+             * Route Id
+             * Format: uuid
+             */
+            route_id: string;
+            /** Route Name */
+            route_name: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "web" | "android";
+            /**
+             * Detail Opened
+             * @default 0
+             */
+            detail_opened: number;
+            /**
+             * Map Loaded
+             * @default 0
+             */
+            map_loaded: number;
+        };
+        /** TelemetryUsage */
+        TelemetryUsage: {
+            /** Latest At */
+            latest_at: string | null;
+            /** Daily */
+            daily: components["schemas"]["TelemetryUsageDay"][];
+            /** Routes */
+            routes: components["schemas"]["TelemetryRouteUsage"][];
+            /** Contacts */
+            contacts: components["schemas"]["TelemetryContactUsage"][];
+        };
+        /** TelemetryUsageDay */
+        TelemetryUsageDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "web" | "android";
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "route_detail_opened" | "route_map_loaded" | "contact_phone_clicked" | "contact_website_clicked" | "contact_map_clicked";
+            /** Count */
+            count: number;
+        };
+        /**
+         * TelemetryWindow
+         * @enum {integer}
+         */
+        TelemetryWindow: 7 | 30 | 90;
         /** ActorCategoryListEnvelope */
         ActorCategoryListEnvelope: {
             /** Data */
@@ -3533,6 +3726,153 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminTelemetry: {
+        parameters: {
+            query?: {
+                days?: components["schemas"]["TelemetryWindow"];
+                platform?: "all" | "web" | "android";
+            };
+            header?: {
+                /** @description Escopo regional explícito da operação editorial. */
+                "X-Region-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryDashboardEnvelope"];
+                };
+            };
+            /** @description Sessão inválida ou ausente. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Acesso administrativo global exigido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Filtros inválidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Limite de requisições atingido. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Falha interna inesperada. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Telemetria indisponível. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    telemetryEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelemetryEvent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessão inválida ou ausente. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Evento ou rota pública inválidos. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Limite de eventos atingido. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Falha interna inesperada. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Telemetria indisponível. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_admin_context_api_v1_admin_context_get: {
         parameters: {
             query?: never;

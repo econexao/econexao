@@ -44,6 +44,7 @@ e seu commit local autorizado; decisões abertas e gates de execução continuam
 | `adr/0008-politica-de-midia-e-privacidade.md` | Buckets híbridos Storage, EXIF strip, WebP, proxy Google Photos e alt text |
 | `adr/0009-remocao-impacto-ecologico-pessoal.md` | Remove impacto/selos pessoais e preserva selos editoriais territoriais |
 | `adr/0013-google-routes-como-provedor-de-roteamento.md` | Google Routes API Essentials substitui OSRM no Gate H3 revisado |
+| `adr/0017-telemetria-agregada.md` | Painel interno, coleta consentida e retenção de agregados |
 
 ## Programa de finalização (histórico e referências)
 
