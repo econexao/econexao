@@ -119,6 +119,7 @@ Estes cenários complementam as tasks. Cada fluxo deve ser testado em todas as p
 - Detalhe mostra campos disponíveis, acessibilidade, selo SEMTUR quando aplicável (ADR 0014) e atribuições.
 - Fotos do Google Places (quando disponíveis) são carregadas sob demanda via proxy efêmero no FastAPI (ADR 0016 / `ECO-2613`), com atribuição de autoria e link ao Google Maps (`googleMapsUri`), sem armazenamento de binários em Storage e com fallback elegante em caso de indisponibilidade ou ausência de imagem.
 - Telefone/site/Instagram/mapa validam URL e tratam ausência/erro.
+- Na Web e no Android, o acionamento de telefone, site ou mapa só gera evento de uso após consentimento específico vigente. Revogar a opção interrompe a coleta sem interromper os links.
 
 ## Segurança por usuário
 
@@ -127,6 +128,13 @@ Estes cenários complementam as tasks. Cada fluxo deve ser testado em todas as p
 - Usuário A não lê nem altera perfil, favoritos, viagens, visitas ou avatar do usuário B.
 - Anonymous user não obtém privilégio editorial por estar no papel `authenticated`.
 - Chaves secret/service role não aparecem no bundle, logs ou erros.
+
+### AC-TELEMETRY-01 — Painel e privacidade de uso
+
+- Só administradores globais ativos consultam os agregados. O painel oferece períodos de 7, 30 e 90 dias e filtro de plataforma nas métricas de uso.
+- Detalhe de rota e mapa pronto contam uma vez por visita à tela. Re-renderizações e tentativas de carregamento que falham ficam fora das contagens.
+- Saúde mostra volume, 5xx, 429 e p95 da amostra observada. Dias sem observação, falha de consulta e carregamento têm estados distintos.
+- O armazenamento guarda agregados por até 90 dias. O frontend envia só campos definidos no contrato, sem localização de usuário ou identificador de estabelecimento.
 
 ## Estados comuns
 

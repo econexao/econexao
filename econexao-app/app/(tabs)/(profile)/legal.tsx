@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { AppHeader } from '../../../src/components/common/AppHeader';
 import { AccessibleModal } from '../../../src/components/common/AccessibleModal';
+import { UsageConsentPreference } from '../../../src/components/profile/UsageConsentPreference';
 import { useAppTheme } from '../../../src/theme/theme';
 import { makeAccessibleButton, makeAccessibleHeader } from '../../../src/utils/accessibility';
 import {
@@ -311,11 +312,12 @@ export default function LegalAndPrivacyScreen() {
             • Navegação Anônima: Você pode utilizar o aplicativo sem fornecer e-mail ou dados pessoais.
           </Text>
           <Text style={[styles.paragraph, theme.typography.bodySm, { color: theme.colors.onSurfaceVariant }]}>
-            • Coleta Mínima: Apenas armazenamos suas preferências de acessibilidade e lista de favoritos para personalizar sua experiência.
+            • Personalização: Armazenamos suas preferências de acessibilidade e lista de favoritos.
           </Text>
           <Text style={[styles.paragraph, theme.typography.bodySm, { color: theme.colors.onSurfaceVariant }]}>
             • Direito à Exclusão: Você pode solicitar a exclusão de sua conta a qualquer momento diretamente pelo seu perfil, resultando na imediata desvinculação dos seus dados pessoais.
           </Text>
+          <UsageConsentPreference />
         </View>
 
         <View

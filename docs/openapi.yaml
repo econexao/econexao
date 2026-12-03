@@ -5,6 +5,133 @@ info:
     ecológicas.
   version: 1.0.0
 paths:
+  /api/v1/admin/telemetry:
+    get:
+      tags:
+      - Telemetry
+      summary: Consultar telemetria agregada da plataforma
+      operationId: adminTelemetry
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/TelemetryWindow'
+          default: 7
+      - name: platform
+        in: query
+        required: false
+        schema:
+          enum:
+          - all
+          - web
+          - android
+          type: string
+          default: all
+          title: Platform
+      - name: X-Region-ID
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: Escopo regional explícito da operação editorial.
+          title: X-Region-Id
+        description: Escopo regional explícito da operação editorial.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryDashboardEnvelope'
+        '401':
+          description: Sessão inválida ou ausente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Acesso administrativo global exigido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Filtros inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Limite de requisições atingido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Falha interna inesperada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Telemetria indisponível.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/telemetry/events:
+    post:
+      tags:
+      - Telemetry
+      summary: Registrar evento de uso agregado com consentimento
+      operationId: telemetryEvents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetryEvent'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Sessão inválida ou ausente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Evento ou rota pública inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Limite de eventos atingido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Falha interna inesperada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Telemetria indisponível.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
   /api/v1/admin/context:
     get:
       tags:
@@ -3912,6 +4039,289 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
+    TelemetryContactUsage:
+      properties:
+        channel:
+          type: string
+          enum:
+          - phone
+          - website
+          - map
+          title: Channel
+        platform:
+          type: string
+          enum:
+          - web
+          - android
+          title: Platform
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - channel
+      - platform
+      - count
+      title: TelemetryContactUsage
+    TelemetryDashboard:
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+          title: Generated At
+        days:
+          $ref: '#/components/schemas/TelemetryWindow'
+        health:
+          $ref: '#/components/schemas/TelemetryHealth'
+        usage:
+          $ref: '#/components/schemas/TelemetryUsage'
+      type: object
+      required:
+      - generated_at
+      - days
+      - health
+      - usage
+      title: TelemetryDashboard
+    TelemetryDashboardEnvelope:
+      properties:
+        data:
+          $ref: '#/components/schemas/TelemetryDashboard'
+      type: object
+      required:
+      - data
+      title: TelemetryDashboardEnvelope
+    TelemetryEvent:
+      properties:
+        event_type:
+          type: string
+          enum:
+          - route_detail_opened
+          - route_map_loaded
+          - contact_phone_clicked
+          - contact_website_clicked
+          - contact_map_clicked
+          title: Event Type
+        platform:
+          type: string
+          enum:
+          - web
+          - android
+          title: Platform
+        consent_version:
+          type: integer
+          const: 1
+          title: Consent Version
+        route_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Route Id
+      additionalProperties: false
+      type: object
+      required:
+      - event_type
+      - platform
+      - consent_version
+      title: TelemetryEvent
+    TelemetryHealth:
+      properties:
+        requests:
+          type: integer
+          title: Requests
+        server_errors:
+          type: integer
+          title: Server Errors
+        rate_limited:
+          type: integer
+          title: Rate Limited
+        p95_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95 Ms
+        database_ready:
+          type: boolean
+          title: Database Ready
+        latest_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Latest At
+        daily:
+          items:
+            $ref: '#/components/schemas/TelemetryHealthDay'
+          type: array
+          title: Daily
+        operations:
+          items:
+            $ref: '#/components/schemas/TelemetryOperation'
+          type: array
+          title: Operations
+      type: object
+      required:
+      - requests
+      - server_errors
+      - rate_limited
+      - p95_ms
+      - database_ready
+      - latest_at
+      - daily
+      - operations
+      title: TelemetryHealth
+    TelemetryHealthDay:
+      properties:
+        requests:
+          type: integer
+          title: Requests
+        server_errors:
+          type: integer
+          title: Server Errors
+        rate_limited:
+          type: integer
+          title: Rate Limited
+        p95_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95 Ms
+        date:
+          type: string
+          format: date
+          title: Date
+      type: object
+      required:
+      - requests
+      - server_errors
+      - rate_limited
+      - p95_ms
+      - date
+      title: TelemetryHealthDay
+    TelemetryOperation:
+      properties:
+        requests:
+          type: integer
+          title: Requests
+        server_errors:
+          type: integer
+          title: Server Errors
+        rate_limited:
+          type: integer
+          title: Rate Limited
+        p95_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: P95 Ms
+        operation:
+          type: string
+          title: Operation
+      type: object
+      required:
+      - requests
+      - server_errors
+      - rate_limited
+      - p95_ms
+      - operation
+      title: TelemetryOperation
+    TelemetryRouteUsage:
+      properties:
+        route_id:
+          type: string
+          format: uuid
+          title: Route Id
+        route_name:
+          type: string
+          title: Route Name
+        platform:
+          type: string
+          enum:
+          - web
+          - android
+          title: Platform
+        detail_opened:
+          type: integer
+          title: Detail Opened
+          default: 0
+        map_loaded:
+          type: integer
+          title: Map Loaded
+          default: 0
+      type: object
+      required:
+      - route_id
+      - route_name
+      - platform
+      title: TelemetryRouteUsage
+    TelemetryUsage:
+      properties:
+        latest_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Latest At
+        daily:
+          items:
+            $ref: '#/components/schemas/TelemetryUsageDay'
+          type: array
+          title: Daily
+        routes:
+          items:
+            $ref: '#/components/schemas/TelemetryRouteUsage'
+          type: array
+          title: Routes
+        contacts:
+          items:
+            $ref: '#/components/schemas/TelemetryContactUsage'
+          type: array
+          title: Contacts
+      type: object
+      required:
+      - latest_at
+      - daily
+      - routes
+      - contacts
+      title: TelemetryUsage
+    TelemetryUsageDay:
+      properties:
+        date:
+          type: string
+          format: date
+          title: Date
+        platform:
+          type: string
+          enum:
+          - web
+          - android
+          title: Platform
+        event_type:
+          type: string
+          enum:
+          - route_detail_opened
+          - route_map_loaded
+          - contact_phone_clicked
+          - contact_website_clicked
+          - contact_map_clicked
+          title: Event Type
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - date
+      - platform
+      - event_type
+      - count
+      title: TelemetryUsageDay
+    TelemetryWindow:
+      type: integer
+      enum:
+      - 7
+      - 30
+      - 90
+      title: TelemetryWindow
     ActorCategoryListEnvelope:
       properties:
         data:

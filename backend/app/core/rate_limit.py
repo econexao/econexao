@@ -155,6 +155,7 @@ async def rate_limit_middleware(request: Request, call_next: Any) -> Response:
         r"/api/v1/routes/[^/]+/preview", path
     )
     is_newsletter_subscribe = request.method == "POST" and path == "/api/v1/newsletter/subscribe"
+    is_telemetry_event = request.method == "POST" and path.rstrip("/") == "/api/v1/telemetry/events"
 
     if is_routing_preview:
         limit = settings.DYNAMIC_ROUTING_RATE_LIMIT_PER_MINUTE
@@ -162,6 +163,9 @@ async def rate_limit_middleware(request: Request, call_next: Any) -> Response:
     elif is_newsletter_subscribe:
         limit = 10
         bucket = "newsletter-subscribe"
+    elif is_telemetry_event:
+        limit = 30
+        bucket = "telemetry-events"
     else:
         limit = settings.RATE_LIMIT_REQUESTS_PER_MINUTE
         bucket = "general"

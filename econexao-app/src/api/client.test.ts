@@ -23,6 +23,56 @@ describe('ApiClient auth', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('consulta telemetria administrativa autenticada com os filtros e o sinal da tela', async () => {
+    global.fetch = jest.fn().mockResolvedValue(new Response('{"data": {}}'));
+    const client = new ApiClient('https://api.example/api/v1');
+    const { signal } = new AbortController();
+    client.configureAuth(() => 'admin-token', async () => null);
+
+    await client.getAdminTelemetry(90, 'android', { signal });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.example/api/v1/admin/telemetry?days=90&platform=android',
+      expect.objectContaining({
+        signal,
+        headers: expect.objectContaining({ Authorization: 'Bearer admin-token' }),
+      }),
+    );
+  });
+
+  it('envia telemetria de uso somente com sessão existente e sem retry de autenticação', async () => {
+    global.fetch = jest.fn().mockResolvedValue(new Response(null, { status: 401 }));
+    const client = new ApiClient('https://api.example/api/v1');
+    const refresh = jest.fn(async () => 'new-token');
+    const { signal } = new AbortController();
+    const canSend = jest.fn(() => true);
+    const event = {
+      event_type: 'contact_map_clicked',
+      platform: 'web',
+      consent_version: 1,
+    } as const;
+
+    client.configureAuth(() => null, refresh);
+    await client.recordTelemetryEvent(event, signal, canSend);
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    client.configureAuth(() => 'guest-token', refresh);
+    canSend.mockReturnValueOnce(false);
+    await client.recordTelemetryEvent(event, signal, canSend);
+    expect(global.fetch).not.toHaveBeenCalled();
+    await expect(client.recordTelemetryEvent(event, signal, canSend)).rejects.toMatchObject({ status: 401 });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.example/api/v1/telemetry/events',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(event),
+        headers: expect.objectContaining({ Authorization: 'Bearer guest-token' }),
+      }),
+    );
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it('omite o cabeçalho Authorization em endpoints territoriais públicos mesmo com token configurado', async () => {
     global.fetch = jest.fn().mockResolvedValue(
       new Response(JSON.stringify({ data: [] }), { status: 200 })

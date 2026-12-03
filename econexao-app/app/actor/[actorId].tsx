@@ -25,6 +25,7 @@ import { theme } from '../../src/theme/theme';
 import { makeAccessibleButton } from '../../src/utils/accessibility';
 import { useReducedMotion } from '../../src/hooks/useReducedMotion';
 import type { ActorSummary } from '../../src/api/types';
+import { recordUsageEvent } from '../../src/api/usageTelemetry';
 import { MotionBlock } from '../../src/components/common/MotionBlock';
 
 export default function ActorDetailScreen() {
@@ -67,12 +68,14 @@ export default function ActorDetailScreen() {
       Alert.alert('Telefone Inválido', 'O número de telefone informado não é válido.');
       return;
     }
+    recordUsageEvent({ event_type: 'contact_phone_clicked' });
     openExternalLink(`tel:${cleanPhone}`, 'telefone');
   };
 
   const handleOpenWebsite = () => {
     if (!actor?.website) return;
     const url = actor.website.startsWith('http') ? actor.website : `https://${actor.website}`;
+    recordUsageEvent({ event_type: 'contact_website_clicked' });
     openExternalLink(url, 'website');
   };
 
@@ -89,6 +92,7 @@ export default function ActorDetailScreen() {
     const lng = actor.longitude;
     const label = encodeURIComponent(actor.name);
     const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}&query_place_id=${actor.google_place_id || ''}`;
+    recordUsageEvent({ event_type: 'contact_map_clicked' });
     openExternalLink(url, 'mapa');
   };
 

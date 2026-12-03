@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import sys
+import time
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ from app.api.v1 import api_v1_router
 from app.core.config import Settings, settings
 from app.core.logging import request_id_ctx_var, setup_logging
 from app.db.session import engine
+from app.services.telemetry import TelemetryCollector, is_telemetry_path
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -29,9 +31,20 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Manage application startup and graceful shutdown."""
-    yield
-    # Graceful shutdown: close database engine connection pool
-    await engine.dispose()
+    cfg: Settings = app.state.settings
+    stop = asyncio.Event()
+    worker = None
+    if cfg.TELEMETRY_HTTP_ENABLED:
+        worker = asyncio.create_task(app.state.telemetry.run(stop))
+    try:
+        yield
+    finally:
+        try:
+            if worker is not None:
+                stop.set()
+                await worker
+        finally:
+            await engine.dispose()
 
 
 HTTP_STATUS_CODE_MAP: dict[int, str] = {
@@ -73,6 +86,8 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.settings = cfg
+    telemetry = TelemetryCollector()
+    application.state.telemetry = telemetry
 
     # Configure CORS Middleware
     application.add_middleware(
@@ -139,11 +154,41 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         request.state.request_id = request_id
 
         try:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception as exc:
+                if not is_telemetry_path(request.url.path):
+                    raise
+                response = await unhandled_exception_handler(request, exc)
             response.headers["X-Request-ID"] = request_id
             return response
         finally:
             request_id_ctx_var.reset(token)
+
+    if cfg.TELEMETRY_HTTP_ENABLED:
+        @application.middleware("http")
+        async def collect_http_metrics(request: Request, call_next: Any) -> Any:
+            path = request.url.path.rstrip("/")
+            if (
+                not path.startswith("/api/v1/")
+                or path in {"/api/v1/health", "/api/v1/health/live", "/api/v1/health/ready"}
+                or is_telemetry_path(path)
+                or request.method == "OPTIONS"
+            ):
+                return await call_next(request)
+
+            started = time.monotonic()
+            status_code = 500
+            try:
+                response = await call_next(request)
+                status_code = response.status_code
+                return response
+            finally:
+                route = getattr(request.scope.get("route"), "path", None)
+                operation = "unmatched"
+                if route and request.method in {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"}:
+                    operation = f"{request.method} {route}"
+                telemetry.record_http(operation, status_code, (time.monotonic() - started) * 1000)
 
     @application.api_route("/", methods=["GET", "HEAD"], tags=["Root"], include_in_schema=False)
     async def root_ping() -> dict[str, Any]:
@@ -237,7 +282,8 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         """Custom exception handler for 422 validation errors adhering to schema."""
         req_id = _get_request_id(request)
         safe_errors = []
-        for error in exc.errors():
+        errors = [] if is_telemetry_path(request.url.path) else exc.errors()
+        for error in errors:
             safe_error = {}
             for key, value in error.items():
                 if key == "input":
@@ -268,7 +314,10 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         """Custom exception handler for unhandled errors to avoid leaking internal details."""
         req_id = _get_request_id(request)
-        logger.exception("Unhandled server error processing request %s: %s", req_id, exc)
+        if is_telemetry_path(request.url.path):
+            logger.error("Erro inesperado em endpoint de telemetria.")
+        else:
+            logger.exception("Unhandled server error processing request %s: %s", req_id, exc)
         content = {
             "error": {
                 "code": "INTERNAL_SERVER_ERROR",

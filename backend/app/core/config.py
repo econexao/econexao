@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     ROUTING_CIRCUIT_BREAKER_FAILURES: int = 5
     ROUTING_CIRCUIT_BREAKER_RESET_SECONDS: int = 60
     SENTRY_DSN: SecretStr = SecretStr("")
+    TELEMETRY_HTTP_ENABLED: bool = False
+    TELEMETRY_USAGE_ENABLED: bool = False
 
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_REQUESTS_PER_MINUTE: int = 120

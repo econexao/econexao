@@ -36,6 +36,19 @@ falha da API, mas um 4xx inesperado que impede a jornada não conta como sucesso
 Uma janela de 24–72h não comprova SLO de 30 dias. Objetivos mensais, se aprovados,
 são acompanhados depois, com sua janela própria. Apps nativos não são gate da Web.
 
+**Painel interno de telemetria.** Aplique a migration de agregados somente no
+ambiente e com a autorização definidos. Verifique os advisors, o job
+`econexao-purge-aggregated-telemetry` e a negação de leitura pelas roles `anon` e
+`authenticated`. Habilite `TELEMETRY_HTTP_ENABLED` para saúde e
+`TELEMETRY_USAGE_ENABLED` para uso após os checks. Exercite um acesso admin e outro
+sem privilégio, além de um evento com consentimento em cada plataforma. Confira a
+execução do job de retenção em `cron.job_run_details` e os contadores no `/admin`.
+
+O painel depende da API e do PostgreSQL. Use os health checks e logs do Render
+durante indisponibilidade. Compare a hora da última coleta com o tráfego esperado
+antes de interpretar lacunas. Desative a flag correspondente para interromper a
+coleta e preservar o histórico existente até a expiração programada.
+
 ---
 
 ## 3. Monitoramento e Guarda de Custos (Cost Guards)

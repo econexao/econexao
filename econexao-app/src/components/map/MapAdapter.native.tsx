@@ -45,6 +45,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
   bounds,
   selectedActorId,
   onSelectActor,
+  onMapLoaded,
   height = 360,
   showControls = true,
   selectionMode = false,
@@ -153,6 +154,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
         onMapReady={recenter}
+        onMapLoaded={onMapLoaded}
         onRegionChangeComplete={(region) => setZoomLevel(regionToZoom(region))}
         onPress={(e) => {
           if (selectionMode && onSelectCoordinate) {

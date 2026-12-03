@@ -8,6 +8,7 @@ never prints credentials, and applies migrations only when explicitly authorized
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -19,6 +20,9 @@ from urllib.parse import urlparse
 from dotenv import dotenv_values
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+MIGRATIONS_DIR = BACKEND_DIR.parent / "supabase" / "migrations"
+MIGRATION_FILENAME = re.compile(r"([0-9]{14})_[a-z0-9_]+\.sql")
+MIGRATION_VERSION = re.compile(r"[0-9]{14}")
 PROJECT_REF_PATTERN = re.compile(r"^[a-z0-9]{20}$")
 _URL_PASSWORD_REGEX = re.compile(r"://([^:@\s]+):([^@\s]+)@")
 _TOKEN_REGEX = re.compile(
@@ -102,6 +106,8 @@ def run_cli_command(
     secrets_to_redact: list[str],
     timeout_seconds: float = 120.0,
     cwd: Path | None = None,
+    *,
+    structured_stdout: bool = False,
 ) -> tuple[int, str]:
     """Execute a CLI command safely with sanitized output."""
     root_dir = BACKEND_DIR.parent
@@ -127,11 +133,57 @@ def run_cli_command(
             env=full_env,
             check=False,
         )
-        combined_output = f"{proc.stdout}\n{proc.stderr}".strip()
-        sanitized = sanitize_log(combined_output, secrets_to_redact)
+        output = proc.stdout
+        if not structured_stdout or proc.returncode != 0:
+            output = f"{output}\n{proc.stderr}"
+        sanitized = sanitize_log(output.strip(), secrets_to_redact)
         return proc.returncode, sanitized
     except Exception as exc:
         return 1, sanitize_log(f"Error executing command: {exc}", secrets_to_redact)
+
+
+def _pending_migration_versions(output: str) -> list[str]:
+    payload = json.loads(output)
+    if not isinstance(payload, dict):
+        raise ValueError("expected a JSON object")
+    rows = payload.get("migrations")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("migration history is missing or empty")
+
+    expected: set[str] = set()
+    for migration in MIGRATIONS_DIR.glob("*.sql"):
+        match = MIGRATION_FILENAME.fullmatch(migration.name)
+        if match is None or match[1] in expected:
+            raise ValueError("checkout contains an invalid or duplicate migration")
+        expected.add(match[1])
+
+    pending: list[str] = []
+    seen: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("invalid migration row")
+        local = row.get("local")
+        remote = row.get("remote")
+        if (
+            not isinstance(local, str)
+            or not isinstance(remote, str)
+            or not isinstance(row.get("time"), str)
+        ):
+            raise ValueError("invalid migration row fields")
+        if remote and not MIGRATION_VERSION.fullmatch(remote):
+            raise ValueError("invalid remote migration version")
+        if not local and remote:
+            raise ValueError(f"staging has migration {remote} absent from the checkout")
+        if not MIGRATION_VERSION.fullmatch(local) or local in seen:
+            raise ValueError("invalid or duplicate local migration version")
+        seen.add(local)
+        if not remote:
+            pending.append(local)
+        elif remote != local:
+            raise ValueError(f"local migration {local} does not match remote migration {remote}")
+    if seen != expected:
+        raise ValueError("migration history does not cover the exact checkout")
+    return pending
 
 
 def check_migration_drift(
@@ -151,6 +203,8 @@ def check_migration_drift(
         "--linked",
         "--password",
         db_password,
+        "--output-format",
+        "json",
     ]
 
     code, output = run_cli_command(
@@ -158,44 +212,15 @@ def check_migration_drift(
         env_vars=env_vars,
         secrets_to_redact=secrets,
         timeout_seconds=120.0,
+        structured_stdout=True,
     )
     if code != 0:
         return False, f"supabase migration list failed (exit {code}):\n{output}", []
 
-    unapplied: list[str] = []
-    migration_id_pattern = re.compile(r"^\d{14}")
-
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith(("+", "-", "=", "┌", "├", "└", "─", "╔", "╠", "╚")):
-            continue
-
-        if "|" in line or "│" in line:
-            delim = "│" if "│" in line else "|"
-            cells = [c.strip() for c in line.split(delim)]
-            content_cells = [c for c in cells if c]
-            if len(content_cells) >= 1:
-                local_ver = content_cells[0]
-                if local_ver.upper() in ("LOCAL", "MIGRATION ID", "VERSION", "NAME", "ID"):
-                    continue
-
-                if migration_id_pattern.match(local_ver) or (
-                    len(local_ver) >= 14 and local_ver[:14].isdigit()
-                ):
-                    remote_ver = content_cells[1] if len(content_cells) > 1 else ""
-                    if not remote_ver or remote_ver.lower() in (
-                        "-",
-                        "none",
-                        "not applied",
-                        "pending",
-                        "unapplied",
-                        "null",
-                    ):
-                        unapplied.append(local_ver)
-                    elif remote_ver != local_ver and not migration_id_pattern.match(remote_ver):
-                        unapplied.append(local_ver)
-
-    return True, output, unapplied
+    try:
+        return True, output, _pending_migration_versions(output)
+    except ValueError as exc:
+        return False, f"invalid supabase migration list response: {exc}", []
 
 
 def link_staging_project(
@@ -359,20 +384,7 @@ def run_gate(
         print(f"[GATE][ERROR] Staging project link failed:\n{link_output}")
         return 1
 
-    if apply_migrations:
-        print("[GATE] Applying pending migrations to staging (authorized)...")
-        apply_ok, apply_output = apply_staging_migrations(
-            project_ref=valid_ref,
-            db_password=db_password,
-            access_token=access_token,
-        )
-        if not apply_ok:
-            print(f"[GATE][ERROR] Staging migration apply failed:\n{apply_output}")
-            return 1
-        print("[GATE] Migrations successfully applied to staging.")
-
-    # 4. Migration Drift Inspection
-    print("[GATE] Checking remote migration list and drift status...")
+    print("[GATE] Checking migration history before any apply...")
     ok, list_output, unapplied = check_migration_drift(
         project_ref=valid_ref,
         db_password=db_password,
@@ -383,13 +395,34 @@ def run_gate(
         return 1
 
     if unapplied:
-        print(f"[GATE][WARN] Detected {len(unapplied)} unapplied migration(s) on staging.")
         if not apply_migrations:
+            print(f"[GATE][ERROR] Detected {len(unapplied)} unapplied migration(s) on staging.")
             print("[GATE][ERROR] Migration apply is not authorized for this run.")
             print("[GATE][ERROR] Re-run with explicit authorization to promote migrations.")
             return 1
-    else:
-        print("[GATE] Staging database schema is in sync (zero unapplied migrations).")
+
+        print("[GATE] Applying pending migrations to staging (authorized)...")
+        apply_ok, apply_output = apply_staging_migrations(
+            project_ref=valid_ref,
+            db_password=db_password,
+            access_token=access_token,
+        )
+        if not apply_ok:
+            print(f"[GATE][ERROR] Staging migration apply failed:\n{apply_output}")
+            return 1
+        ok, list_output, unapplied = check_migration_drift(
+            project_ref=valid_ref,
+            db_password=db_password,
+            access_token=access_token,
+        )
+        if not ok:
+            print(f"[GATE][ERROR] Post-apply migration list inspection failed:\n{list_output}")
+            return 1
+        if unapplied:
+            print(f"[GATE][ERROR] {len(unapplied)} migration(s) remain unapplied after db push.")
+            return 1
+
+    print("[GATE] Staging migration history matches the checkout (zero unapplied migrations).")
 
     # 4. Supabase Advisors Inspection
     print("[GATE] Running Supabase Database Security and Performance Advisors...")

@@ -41,6 +41,7 @@ export interface MapAdapterProps {
   onViewModeChange?: (mode: MapViewMode) => void;
   selectedActorId?: string;
   onSelectActor: (actorId: string) => void;
+  onMapLoaded?: () => void;
   height?: DimensionValue;
   showControls?: boolean;
   selectionMode?: boolean;

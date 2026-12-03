@@ -6,6 +6,7 @@ import { AccessDeniedView } from './AccessDeniedView';
 import { ActorEditor } from './ActorEditor';
 import { AdminCapabilityGate } from './AdminCapabilityGate';
 import { AuditLogViewer } from './AuditLogViewer';
+import { TelemetryDashboard } from './TelemetryDashboard';
 import { TerritoryEditor } from './TerritoryEditor';
 import { WorkflowReviewQueue } from './WorkflowReviewQueue';
 
@@ -18,7 +19,7 @@ export interface AdminShellProps {
   children?: React.ReactNode;
 }
 
-export type AdminTab = 'territory' | 'actors' | 'review' | 'audit';
+export type AdminTab = 'territory' | 'actors' | 'review' | 'audit' | 'telemetry';
 
 export const AdminShell: React.FC<AdminShellProps> = ({
   isAuthenticated = true,
@@ -40,6 +41,9 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   const canAccessActors = capabilities.includes('actor.write') || capabilities.includes('territory.write');
   const canAccessReview = capabilities.includes('content.publish') || roles.includes('reviewer');
   const canAccessAudit = capabilities.includes('content.archive') || roles.includes('admin');
+  const canAccessTelemetry = scopes.some((scope) =>
+    scope.scope_type === 'global' && scope.scope_id == null && scope.capabilities.includes('telemetry.read'),
+  );
 
   const renderActiveModule = () => {
     if (children) return children;
@@ -53,6 +57,14 @@ export const AdminShell: React.FC<AdminShellProps> = ({
         return <WorkflowReviewQueue />;
       case 'audit':
         return <AuditLogViewer />;
+      case 'telemetry':
+        return canAccessTelemetry ? <TelemetryDashboard /> : (
+          <AccessDeniedView
+            title="Acesso à telemetria negado"
+            message="Esta consulta exige acesso administrativo global."
+            onGoHome={onGoHome}
+          />
+        );
       default:
         return (
           <View style={styles.placeholderContainer}>
@@ -191,6 +203,20 @@ export const AdminShell: React.FC<AdminShellProps> = ({
               </Text>
             </TouchableOpacity>
           )}
+          {canAccessTelemetry && (
+            <TouchableOpacity
+              style={[styles.tabItem, activeTab === 'telemetry' && styles.activeTabItem]}
+              onPress={() => setActiveTab('telemetry')}
+              accessibilityRole="tab"
+              accessibilityLabel="Telemetria"
+              accessibilityState={{ selected: activeTab === 'telemetry' }}
+              aria-selected={activeTab === 'telemetry'}
+            >
+              <Text style={[styles.tabItemText, activeTab === 'telemetry' && styles.activeTabItemText]}>
+                Telemetria
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Workspace / Content Area */}
@@ -210,11 +236,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 16,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   brandRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 12,
   },
@@ -262,6 +291,7 @@ const styles = StyleSheet.create({
   navigationBar: {
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 24,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
