@@ -731,7 +731,7 @@ describe('RouteDetailScreen Integration (ECO-0901..0907)', () => {
     const textContents = tree.root.findAllByType(Text).map((node) => textValue(node.props.children));
     expect(textContents).toContain('Trajeto calculado pelo Google Maps');
     expect(textContents).toContain('Distância estimada: 15.4 km • Tempo: ~20 min');
-    expect(textContents).toContain('Google Maps');
+    expect(tree.root.findByProps({ accessibilityLabel: 'Google Maps' })).toBeDefined();
     expect(tree.root.findAllByProps({ accessibilityLabel: 'Bounds ativos do mapa' })).toHaveLength(0);
   });
 
