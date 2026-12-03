@@ -309,6 +309,29 @@ describe('useCurrentLocation', () => {
     expect(latestApi.status).toBe('error');
   });
 
+  it('times out a stalled permission request and allows retry', async () => {
+    jest.useFakeTimers();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: Location.PermissionStatus.UNDETERMINED, canAskAgain: true });
+    (Location.requestForegroundPermissionsAsync as jest.Mock).mockImplementationOnce(() => new Promise(() => {}));
+    let latestApi!: UseCurrentLocationReturn;
+    let tree!: renderer.ReactTestRenderer;
+    act(() => { tree = renderer.create(React.createElement(TestHookConsumer, { onState: (api: UseCurrentLocationReturn) => { latestApi = api; } })); });
+    let result!: LocationResult;
+    await act(async () => {
+      const pending = latestApi.requestLocation();
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+      await jest.advanceTimersByTimeAsync(30000);
+      result = await pending;
+    });
+    expect(result.status).toBe('timeout');
+    expect(latestApi.status).toBe('timeout');
+    let retry!: LocationResult;
+    await act(async () => { retry = await latestApi.requestLocation(); });
+    expect(retry.success).toBe(true);
+    act(() => tree.unmount());
+    jest.useRealTimers();
+  });
+
   it('guards against concurrent requests while already requesting', async () => {
     (Location.getCurrentPositionAsync as jest.Mock).mockImplementation(
       () =>

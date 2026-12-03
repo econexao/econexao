@@ -4,6 +4,7 @@ import renderer, { act } from 'react-test-renderer';
 
 import { RouteCarouselSection } from './RouteCarouselSection';
 import { CompactRouteCard } from './CompactRouteCard';
+import { MotionBlock } from '../common/MotionBlock';
 import type { RouteSummary } from '../../api/types';
 import * as useReducedMotionModule from '../../hooks/useReducedMotion';
 
@@ -13,10 +14,13 @@ jest.mock('@expo/vector-icons', () => ({
 
 describe('RouteCarouselSection', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.spyOn(useReducedMotionModule, 'useReducedMotion').mockReturnValue(false);
   });
 
   afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
   const mockRoutes: RouteSummary[] = [
@@ -63,6 +67,17 @@ describe('RouteCarouselSection', () => {
       is_favorite: false,
     },
   ];
+
+  it('introduces cards in order with a gentle stagger', () => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <RouteCarouselSection title="Rotas" routes={mockRoutes} onSelectRoute={jest.fn()} />
+      );
+    });
+    expect(tree.root.findAllByType(MotionBlock).map((block) => block.props.delayMs)).toEqual([0, 120, 240]);
+    act(() => tree.unmount());
+  });
 
   it('renders section header with title and seeAllLink', () => {
     const onSeeAllMock = jest.fn();

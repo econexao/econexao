@@ -1,7 +1,8 @@
 # Política de Privacidade de Localização e Rotas — ECOnexão
 
-**Versão:** `2026-09-04`  
-**Aprovação interna e jurídica:** owner e responsável jurídico da empresa, em 04/09/2026  
+**Versão:** `2026-12-03`
+
+**Aprovação interna e jurídica:** owner e responsável jurídico da empresa, com revisão de acompanhamento em primeiro plano aprovada em 03/12/2026
 **Status:** aprovada para orientar desenvolvimento, testes e homologação controlada  
 **Dados cadastrais:** serão preenchidos antes da publicação definitiva
 
@@ -22,6 +23,12 @@ O ECOnexão pode utilizar a localização fornecida pelo dispositivo ou um ponto
 escolhido manualmente no mapa para calcular um trajeto entre essa origem e o destino
 oficial de uma rota turística.
 
+Quando a pessoa iniciar explicitamente o acompanhamento, o aplicativo poderá
+atualizar sua posição e recalcular a estimativa durante a navegação em primeiro
+plano. O acompanhamento pode ser interrompido a qualquer momento e termina ao
+sair da tela, ocultar o aplicativo ou revogar o consentimento. Ele não funciona em
+segundo plano. A duração é uma estimativa sem trânsito ao vivo.
+
 O uso da localização dinâmica é opcional. Quem não fornecer consentimento pode
 continuar utilizando as rotas e as origens fixas oficiais oferecidas pelo ECOnexão.
 
@@ -37,9 +44,9 @@ Quando o usuário solicita um trajeto dinâmico, são tratados temporariamente:
 
 Esses dados são usados exclusivamente para calcular e apresentar o trajeto, sua
 distância e sua duração estimada, além de proteger o serviço contra abuso. O ECOnexão
-não utiliza a localização para publicidade comportamental, perfilamento, criação de
-histórico de deslocamentos ou monitoramento contínuo e não acessa a localização em
-segundo plano para essa funcionalidade.
+não utiliza a localização para publicidade comportamental, perfilamento ou criação
+de histórico de deslocamentos. O acompanhamento contínuo ocorre apenas após ação
+explícita, em primeiro plano, para a finalidade acima, e não em segundo plano.
 
 ## 4. Base legal e maioridade
 
@@ -52,7 +59,8 @@ consentimento para o tratamento descrito nesta política. Antes do acesso ao GPS
 do envio de uma coordenada escolhida no mapa, o usuário deve declarar que:
 
 1. possui 18 anos ou mais; e
-2. concorda com o tratamento temporário da localização para calcular trajetos.
+2. concorda com o tratamento temporário da localização para calcular trajetos e,
+   quando iniciar o acompanhamento, atualizar a posição e a estimativa.
 
 Menores de 18 anos não podem utilizar localização dinâmica, mas podem usar as
 origens fixas e as demais funcionalidades que não dependam desse tratamento.
@@ -62,6 +70,10 @@ origens fixas e as demais funcionalidades que não dependam desse tratamento.
 Para calcular o trajeto, o backend do ECOnexão envia temporariamente as coordenadas
 de origem e destino à **Google Routes API**, serviço da Google Maps Platform. A chave
 de acesso permanece no servidor e não é disponibilizada no aplicativo ou navegador.
+Durante o acompanhamento iniciado pela pessoa, posições atualizadas podem ser
+enviadas periodicamente para novos cálculos, dentro dos limites de uso aplicáveis.
+Ao exibir o mapa, o provedor de mapas pode receber o endereço IP e a região
+aproximada correspondente às áreas carregadas.
 
 O processamento pelo Google pode envolver infraestrutura fora do Brasil. Esse
 compartilhamento foi aprovado juridicamente para a finalidade específica descrita
@@ -81,7 +93,8 @@ As coordenadas:
 - são processadas pelo ECOnexão somente durante a requisição;
 - não são gravadas em banco de dados, arquivos, filas persistentes, logs, métricas ou
   ferramentas de telemetria do ECOnexão;
-- são descartadas pelo ECOnexão após a conclusão ou falha do cálculo.
+- são mantidas temporariamente na memória do dispositivo durante o acompanhamento
+  e descartadas ao encerrá-lo; no backend são descartadas após cada cálculo.
 
 O registro local do consentimento contém somente a versão da política, o instante do
 aceite e as confirmações de consentimento e maioridade. Ele não contém coordenadas,
@@ -92,7 +105,7 @@ vigentes da Google Maps Platform.
 ## 7. Revogação e direitos do titular
 
 O consentimento pode ser revogado gratuitamente na tela **Termos & Privacidade**.
-A revogação remove o aceite armazenado no dispositivo e impede novos cálculos
+A revogação remove o aceite armazenado no dispositivo, encerra o acompanhamento e impede novos cálculos
 dinâmicos até uma nova manifestação. A alteração material desta política também
 exige novo aceite.
 

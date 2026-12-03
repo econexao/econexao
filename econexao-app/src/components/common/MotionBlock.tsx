@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Animated, StyleProp, ViewStyle, Platform } from 'react-native';
 import { motion } from '../../theme/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -7,8 +7,10 @@ export interface MotionBlockProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   staggerIndex?: number;
+  delayMs?: number;
   duration?: number;
   initialTranslateY?: number;
+  startHidden?: boolean;
 }
 
 /**
@@ -22,10 +24,13 @@ export const MotionBlock: React.FC<MotionBlockProps> = ({
   children,
   style,
   staggerIndex,
+  delayMs,
   duration = motion.durations.blockEnter,
   initialTranslateY = motion.transforms.blockEnterTranslateY,
+  startHidden = false,
 }) => {
   const prefersReducedMotion = useReducedMotion();
+  const [revealed, setRevealed] = useState(!startHidden || prefersReducedMotion);
   const isMountedRef = useRef<boolean>(true);
   const animValue = useRef<Animated.Value>(new Animated.Value(prefersReducedMotion ? 1 : 0)).current;
   const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
@@ -59,12 +64,13 @@ export const MotionBlock: React.FC<MotionBlockProps> = ({
         activeAnimRef.current = null;
       }
       animValue.setValue(1);
+      setRevealed(true);
       return;
     }
 
-    const delay = typeof staggerIndex === 'number'
+    const delay = delayMs ?? (typeof staggerIndex === 'number'
       ? Math.min(staggerIndex * motion.intervals.sequenceStagger, motion.durations.sequenceMaxTotal)
-      : 0;
+      : 0);
 
     const startTransition = () => {
       if (!isMountedRef.current) return;
@@ -75,9 +81,10 @@ export const MotionBlock: React.FC<MotionBlockProps> = ({
         useNativeDriver: Platform.OS !== 'web',
       });
       activeAnimRef.current = anim;
-      anim.start(() => {
+      anim.start(({ finished }) => {
         if (isMountedRef.current) {
           activeAnimRef.current = null;
+          if (finished) setRevealed(true);
         }
       });
     };
@@ -98,11 +105,11 @@ export const MotionBlock: React.FC<MotionBlockProps> = ({
         activeAnimRef.current = null;
       }
     };
-  }, [prefersReducedMotion, staggerIndex, duration]);
+  }, [prefersReducedMotion, staggerIndex, delayMs, duration]);
 
   // Keep content perceptible and focusable during the entrance; never hide a
   // live interactive block with opacity: 0 while waiting for its animation.
-  const opacity = animValue.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1] });
+  const opacity = animValue.interpolate({ inputRange: [0, 1], outputRange: [startHidden ? 0 : 0.72, 1] });
   const translateY = animValue.interpolate({
     inputRange: [0, 1],
     outputRange: [initialTranslateY, 0],
@@ -116,7 +123,13 @@ export const MotionBlock: React.FC<MotionBlockProps> = ({
       };
 
   return (
-    <Animated.View style={[style, animatedStyle]}>
+    <Animated.View
+      style={[style, animatedStyle]}
+      pointerEvents={revealed || prefersReducedMotion ? 'auto' : 'none'}
+      accessibilityElementsHidden={!revealed && !prefersReducedMotion}
+      importantForAccessibility={!revealed && !prefersReducedMotion ? 'no-hide-descendants' : 'auto'}
+      {...(Platform.OS === 'web' && !revealed && !prefersReducedMotion ? { inert: true } : {})}
+    >
       {children}
     </Animated.View>
   );

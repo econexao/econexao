@@ -1,7 +1,13 @@
 import { authStorage } from './storage';
 
-export const CURRENT_LOCATION_POLICY_VERSION = '2026-09-04';
+export const CURRENT_LOCATION_POLICY_VERSION = '2026-12-03';
 export const LOCATION_CONSENT_STORAGE_KEY = 'econexao_location_consent_v1';
+const revocationListeners = new Set<() => void>();
+
+export function subscribeLocationConsentRevocation(listener: () => void): () => void {
+  revocationListeners.add(listener);
+  return () => { revocationListeners.delete(listener); };
+}
 
 export interface LocationConsentRecord {
   version: string;
@@ -82,6 +88,7 @@ export async function saveLocationConsent(isAdult: boolean, hasConsented: boolea
 export async function revokeLocationConsent(): Promise<boolean> {
   try {
     await authStorage.removeItem(LOCATION_CONSENT_STORAGE_KEY);
+    revocationListeners.forEach((listener) => listener());
     return true;
   } catch {
     return false;

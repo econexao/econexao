@@ -7,6 +7,7 @@ import {
   revokeLocationConsent,
   CURRENT_LOCATION_POLICY_VERSION,
   LOCATION_CONSENT_STORAGE_KEY,
+  subscribeLocationConsentRevocation,
 } from './locationConsent';
 import { authStorage } from './storage';
 
@@ -35,6 +36,17 @@ describe('Location Consent Module (LGPD / Dynamic Routing)', () => {
 
   afterEach(async () => {
     await authStorage.removeItem(LOCATION_CONSENT_STORAGE_KEY);
+  });
+
+  it('notifies active listeners of revocation and removes unsubscribed listeners', async () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeLocationConsentRevocation(listener);
+    await saveLocationConsent(true, true);
+    expect(await revokeLocationConsent()).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    await revokeLocationConsent();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('returns false/null when no consent has been granted', async () => {

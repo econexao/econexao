@@ -1,7 +1,7 @@
 import { DeveloperCredits } from '../../../src/components/common/DeveloperCredits';
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { AppHeader } from '../../../src/components/common/AppHeader';
@@ -19,6 +19,8 @@ import { MotionBlock } from '../../../src/components/common/MotionBlock';
 
 export default function RoutesScreen() {
   const router = useRouter();
+  const [entry, setEntry] = useState(0);
+  useFocusEffect(useCallback(() => { setEntry((value) => value + 1); }, []));
   const { state } = useApp();
   const { user } = useAuth();
   const { isTablet, isDesktop, isWide, horizontalMargin } = useResponsiveLayout();
@@ -70,14 +72,17 @@ export default function RoutesScreen() {
         {displayRoutes.length > 0 ? (
           <>
             <View style={isWide ? styles.cardsGrid : styles.cardsStack}>
-              {displayRoutes.map((route) => {
+              {displayRoutes.map((route, index) => {
                 const isAvailable = isRouteAvailable(route);
                 const isFav =
                   (route as RouteSummary & { is_favorite?: boolean }).is_favorite ??
                   savedRouteIds.has(route.id);
                 return (
-                  <View
-                    key={route.id}
+                  <MotionBlock
+                    key={`${entry}-${route.id}`}
+                    delayMs={Math.min(index, 5) * 120}
+                    duration={480}
+                    startHidden
                     style={[
                       styles.cardWrapper,
                       isDesktop
@@ -94,7 +99,7 @@ export default function RoutesScreen() {
                       onPress={isAvailable ? () => router.push(`/route/${route.id}`) : undefined}
                       onToggleFavorite={isAvailable ? () => toggleFavorite(route, isFav) : undefined}
                     />
-                  </View>
+                  </MotionBlock>
                 );
               })}
             </View>

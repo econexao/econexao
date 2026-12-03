@@ -372,9 +372,9 @@ const createUserLocationPinIcon = (reducedMotion: boolean) => {
   const size = 38;
   const iconSize = 18;
   const color = USER_LOCATION_PIN_COLOR;
-  const svgContent = '<circle cx="12" cy="8" r="3.5" fill="currentColor"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6" fill="currentColor"/>';
+  const svgContent = '<path d="M12 3.2 18.6 18l-6.6-3.4L5.4 18 12 3.2Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="1.3"/>';
   const ringStyle =
-    'box-shadow:0 0 0 3px #FFFFFF, 0 0 0 6px rgba(2,132,199,0.75), 0 4px 12px rgba(0,0,0,0.35); transform:scale(1.05);';
+    'box-shadow:0 0 0 4px rgba(255,255,255,.92), 0 0 0 9px rgba(2,132,199,.20), 0 4px 14px rgba(0,0,0,.3);';
 
   const html = `
     <div class="econexao-user-location-marker ${reducedMotion ? '' : 'econexao-user-location-pulse'}" style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid #FFFFFF;color:#FFFFFF;transition:transform 0.15s ease,box-shadow 0.15s ease;${ringStyle}" aria-label="Sua localização atual">
@@ -441,6 +441,15 @@ const CameraSync: React.FC<{
   return null;
 };
 
+const LocateCamera: React.FC<{ location?: MapCoordinate | null; requestId?: number; reducedMotion: boolean }> = ({ location, requestId, reducedMotion }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (!location || !requestId) return;
+    map.setView([location.latitude, location.longitude], Math.max(map.getZoom(), 14), { animate: !reducedMotion });
+  }, [map, requestId]);
+  return null;
+};
+
 const AccessibilitySync: React.FC = () => {
   const map = useMap();
 
@@ -478,6 +487,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
   selectionPinLabel,
   userLocation,
   userLocationLabel,
+  locateRequestId,
   pinCardVariant = 'full',
   actorSummaries,
 }) => {
@@ -638,6 +648,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <CameraSync bounds={leafletBounds} boundsSignature={boundsSignature} onZoomChange={setZoomLevel} />
+        <LocateCamera location={userLocation} requestId={locateRequestId} reducedMotion={prefersReducedMotion} />
         <MapEventsHandler
           selectionMode={selectionMode}
           onSelectCoordinate={onSelectCoordinate}

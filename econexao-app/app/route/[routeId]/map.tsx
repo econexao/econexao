@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AccessibilityInfo, Image, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -27,8 +27,9 @@ import { queryKeys } from '../../../src/api/queryKeys';
 import { CHOOSE_ON_MAP_ORIGIN_ID } from '../../../src/components/routes/OriginSelector';
 import { DynamicLocationConsentModal } from '../../../src/components/routes/DynamicLocationConsentModal';
 import { GoogleRoutesMapNotice } from '../../../src/components/routes/GoogleRoutesMapNotice';
-import { hasValidLocationConsent } from '../../../src/auth/locationConsent';
+import { hasValidLocationConsent, LOCATION_CONSENT_STORAGE_KEY, subscribeLocationConsentRevocation } from '../../../src/auth/locationConsent';
 import { useCurrentLocation } from '../../../src/hooks/useCurrentLocation';
+import { useForegroundLocationTracking } from '../../../src/hooks/useForegroundLocationTracking';
 import { useAppContext } from '../../../src/state/useAppContext';
 import type { MapPin, MapLegendItem } from '../../../src/api/types';
 import type { MapCoordinate, MapViewMode } from '../../../src/components/map/MapAdapter.types';
@@ -130,6 +131,15 @@ export default function MapScreen() {
   const [showBrowserPermissionInstructions, setShowBrowserPermissionInstructions] = useState(false);
 
   const [userLocation, setUserLocation] = useState<MapCoordinate | null>(null);
+  const [locationEstimate, setLocationEstimate] = useState<import('../../../src/api/types').RoutePreviewData | null>(null);
+  const [estimateLoading, setEstimateLoading] = useState(false);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
+  const [trackingEnabled, setTrackingEnabled] = useState(false);
+  const trackingEnabledRef = useRef(false);
+  const estimateRequestRef = useRef<AbortController | null>(null);
+  const estimateGenerationRef = useRef(0);
+  const lastEstimateAtRef = useRef(0);
+  const [locateRequestId, setLocateRequestId] = useState(0);
   const { requestLocation, resetLocation, status: locationStatus } = useCurrentLocation();
   const isLocatingUser = locationStatus === 'requesting';
 
@@ -139,6 +149,49 @@ export default function MapScreen() {
   const mapRegionRef = useRef<React.ElementRef<typeof View>>(null);
   const closeSheetButtonRef = useRef<React.ElementRef<typeof TouchableOpacity>>(null);
   const actorSheetWasOpenRef = useRef(false);
+
+  const stopTracking = useCallback((message?: string) => {
+    trackingEnabledRef.current = false;
+    estimateGenerationRef.current += 1;
+    estimateRequestRef.current?.abort();
+    estimateRequestRef.current = null;
+    setTrackingEnabled(false);
+    setEstimateLoading(false);
+    setUserLocation(null);
+    resetLocation();
+    setLocationEstimate(null);
+    setEstimateError(null);
+    if (message) {
+      setLocationFeedback(message);
+      setShowBrowserPermissionInstructions(false);
+      AccessibilityInfo.announceForAccessibility(message);
+    }
+  }, [resetLocation]);
+
+  useFocusEffect(useCallback(() => () => {
+    if (trackingEnabledRef.current || estimateRequestRef.current) stopTracking();
+    else estimateGenerationRef.current += 1;
+  }, [stopTracking]));
+  useEffect(() => {
+    if (!trackingEnabled) return;
+    const revoked = () => stopTracking('O consentimento de localização foi revogado.');
+    const unsubscribe = subscribeLocationConsentRevocation(revoked);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === LOCATION_CONSENT_STORAGE_KEY || event.key === null) {
+        void hasValidLocationConsent().then((valid) => { if (!valid && trackingEnabledRef.current) revoked(); });
+      }
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('storage', onStorage);
+    return () => {
+      unsubscribe();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
+    };
+  }, [trackingEnabled, stopTracking]);
+  useEffect(() => () => {
+    trackingEnabledRef.current = false;
+    estimateGenerationRef.current += 1;
+    estimateRequestRef.current?.abort();
+  }, []);
 
   const moveAccessibilityFocus = (target: any) => {
     setAccessibilityFocusSafely(target);
@@ -155,9 +208,73 @@ export default function MapScreen() {
     }
   }, [isDynamicRoutingEnabled, isSelectionMode]);
 
+  useEffect(() => {
+    if (!isDynamicRoutingEnabled) {
+      if (trackingEnabledRef.current) stopTracking();
+      else {
+        estimateGenerationRef.current += 1;
+        estimateRequestRef.current?.abort();
+        estimateRequestRef.current = null;
+        setEstimateLoading(false);
+        setLocationEstimate(null);
+      }
+    }
+  }, [isDynamicRoutingEnabled, stopTracking]);
+
   const mapQuery = useRouteMapQuery(routeId, {
     origin_id: originId,
   });
+
+  const { status: trackingStatus } = useForegroundLocationTracking({
+    enabled: trackingEnabled && isDynamicRoutingEnabled,
+    onPosition: (position) => {
+      if (!trackingEnabledRef.current || !isDynamicRoutingEnabled) return;
+      if (position.accuracy === null || !Number.isFinite(position.accuracy) || position.accuracy < 0 || position.accuracy > 1000) {
+        setEstimateError('A localização está imprecisa. Aguardando uma posição melhor.');
+        return;
+      }
+      const next = { latitude: position.latitude, longitude: position.longitude };
+      if (!isCoordinateWithinBounds(next, mapQuery.data?.bounds)) {
+        stopTracking('A localização está fora da região desta rota. A atualização foi interrompida.');
+        return;
+      }
+      setUserLocation(next);
+      if (Date.now() - lastEstimateAtRef.current < 30000 || estimateRequestRef.current) return;
+      const generation = estimateGenerationRef.current;
+      const controller = new AbortController();
+      estimateRequestRef.current = controller;
+      void (async () => {
+        try {
+          const consent = await hasValidLocationConsent();
+          if (!consent) {
+            if (generation === estimateGenerationRef.current) stopTracking('O consentimento de localização foi revogado.');
+            return;
+          }
+          if (!trackingEnabledRef.current || controller.signal.aborted || generation !== estimateGenerationRef.current) return;
+          lastEstimateAtRef.current = Date.now();
+          setEstimateLoading(true);
+          const response = await apiClient.previewRoute(routeId, { latitude: next.latitude, longitude: next.longitude, travel_mode: 'DRIVE' }, { signal: controller.signal });
+          if (!controller.signal.aborted && trackingEnabledRef.current && generation === estimateGenerationRef.current) {
+            setLocationEstimate(response.data);
+            setEstimateError(null);
+          }
+        } catch {
+          if (!controller.signal.aborted && trackingEnabledRef.current && generation === estimateGenerationRef.current) {
+            setEstimateError('Não foi possível atualizar a estimativa. Ela será tentada novamente após uma nova movimentação.');
+            AccessibilityInfo.announceForAccessibility('Não foi possível atualizar a estimativa.');
+          }
+        } finally {
+          if (estimateRequestRef.current === controller) estimateRequestRef.current = null;
+          if (generation === estimateGenerationRef.current) setEstimateLoading(false);
+        }
+      })();
+    },
+    onError: () => stopTracking('A localização ficou indisponível. O acompanhamento foi interrompido.'),
+    onInterrupted: () => stopTracking('O acompanhamento foi interrompido porque o mapa saiu de primeiro plano.'),
+  });
+  useEffect(() => {
+    if (trackingEnabled && trackingStatus === 'watching') AccessibilityInfo.announceForAccessibility('Acompanhamento em primeiro plano iniciado.');
+  }, [trackingEnabled, trackingStatus]);
   const routeDetail = useRouteDetailQuery(routeId);
   const destinationCover = routeDetail.data ? getRouteCoverImage(routeDetail.data) : undefined;
   const actorsQuery = useRouteActorsQuery(routeId, {
@@ -232,23 +349,32 @@ export default function MapScreen() {
   };
 
   const executeLocateUser = async () => {
+    const generation = estimateGenerationRef.current;
     setLocationFeedback(null);
+    setLocationEstimate(null);
+    setEstimateError(null);
     setShowBrowserPermissionInstructions(false);
     try {
       AccessibilityInfo.announceForAccessibility('Obtendo sua localização atual via GPS...');
       const result = await requestLocation();
+      if (generation !== estimateGenerationRef.current) return;
       if (result.success && result.coords) {
         const coords: MapCoordinate = {
           latitude: result.coords.latitude,
           longitude: result.coords.longitude,
         };
         setUserLocation(coords);
+        setLocateRequestId((value) => value + 1);
 
         const routeBounds = ephemeralData?.previewData?.bounds ?? mapQuery.data?.bounds;
         const isInside = isCoordinateWithinBounds(coords, routeBounds);
 
         if (isInside) {
-          AccessibilityInfo.announceForAccessibility('Sua localização foi exibida no mapa da rota.');
+          const msg = result.status === 'inaccurate'
+            ? 'Sua localização aproximada foi exibida, mas a precisão está baixa. Você pode tentar novamente.'
+            : 'Sua localização foi exibida no mapa da rota.';
+          AccessibilityInfo.announceForAccessibility(msg);
+          if (result.status === 'inaccurate') setLocationFeedback(msg);
         } else {
           const msg = 'Sua localização atual está fora da região desta rota. A posição foi marcada sem alterar o trajeto ou a origem oficial.';
           AccessibilityInfo.announceForAccessibility(msg);
@@ -265,6 +391,7 @@ export default function MapScreen() {
         setShowBrowserPermissionInstructions(Platform.OS === 'web');
       }
     } catch {
+      if (generation !== estimateGenerationRef.current) return;
       const msg = 'Ocorreu um erro ao acessar a localização. A rota e a origem permanecem inalteradas. Tente novamente.';
       AccessibilityInfo.announceForAccessibility(msg);
       setLocationFeedback(msg);
@@ -274,13 +401,63 @@ export default function MapScreen() {
 
   const handleLocateUser = async () => {
     if (isLocatingUser) return;
+    const generation = estimateGenerationRef.current;
     const hasConsent = await hasValidLocationConsent();
+    if (generation !== estimateGenerationRef.current) return;
     if (!hasConsent) {
       setPendingConsentAction('locate');
       setShowConsentModal(true);
       return;
     }
     await executeLocateUser();
+  };
+
+  const handleEstimateFromLocation = async () => {
+    if (!isDynamicRoutingEnabled || !userLocation || estimateRequestRef.current) return;
+    const generation = estimateGenerationRef.current;
+    const controller = new AbortController();
+    estimateRequestRef.current = controller;
+    setEstimateLoading(true);
+    setEstimateError(null);
+    try {
+      if (!(await hasValidLocationConsent())) {
+        if (generation === estimateGenerationRef.current) setEstimateError('Para calcular, permita o uso da localização e obtenha sua posição novamente.');
+        return;
+      }
+      if (controller.signal.aborted || generation !== estimateGenerationRef.current) return;
+      if (!isCoordinateWithinBounds(userLocation, mapQuery.data?.bounds)) {
+        setEstimateError('Sua localização está fora da região desta rota. Escolha uma origem oficial para continuar.');
+        return;
+      }
+      const response = await apiClient.previewRoute(routeId, { latitude: userLocation.latitude, longitude: userLocation.longitude, travel_mode: 'DRIVE' }, { signal: controller.signal });
+      if (controller.signal.aborted || generation !== estimateGenerationRef.current) return;
+      lastEstimateAtRef.current = Date.now();
+      setLocationEstimate(response.data);
+      AccessibilityInfo.announceForAccessibility('Estimativa de trajeto calculada.');
+    } catch {
+      if (!controller.signal.aborted && generation === estimateGenerationRef.current) {
+        setEstimateError('Não foi possível calcular a estimativa agora. Tente novamente.');
+        AccessibilityInfo.announceForAccessibility('Não foi possível calcular a estimativa. Tente novamente.');
+      }
+    } finally {
+      if (estimateRequestRef.current === controller) estimateRequestRef.current = null;
+      if (generation === estimateGenerationRef.current) setEstimateLoading(false);
+    }
+  };
+
+  const handleStartTracking = async () => {
+    if (!isDynamicRoutingEnabled || !locationEstimate || !userLocation || trackingEnabledRef.current) return;
+    const generation = estimateGenerationRef.current;
+    const consent = await hasValidLocationConsent();
+    if (generation !== estimateGenerationRef.current) return;
+    if (!consent) {
+      stopTracking('Para acompanhar o trajeto, permita o uso da localização e obtenha sua posição novamente.');
+      return;
+    }
+    trackingEnabledRef.current = true;
+    setEstimateError(null);
+    setTrackingEnabled(true);
+    AccessibilityInfo.announceForAccessibility('Iniciando acompanhamento em primeiro plano.');
   };
 
   const handleConfirmSelection = async () => {
@@ -599,8 +776,17 @@ export default function MapScreen() {
       >
         {locationFeedback && (
           <View style={styles.locationFeedback} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            <Ionicons name="warning-outline" size={18} color={theme.colors.error} />
+            <View style={styles.locationFeedbackHeader}>
+              <View style={styles.locationFeedbackIcon}><Ionicons name="location-outline" size={22} color={theme.colors.brandForest} /></View>
+              <Text style={styles.locationFeedbackTitle}>Sua localização</Text>
+              <TouchableOpacity onPress={() => { setLocationFeedback(null); setShowBrowserPermissionInstructions(false); }} {...makeAccessibleButton('Fechar aviso de localização')} style={styles.locationFeedbackClose}>
+                <Ionicons name="close" size={22} color={theme.colors.brandForest} />
+              </TouchableOpacity>
+            </View>
             <Text style={styles.locationFeedbackText}>{locationFeedback}</Text>
+            <TouchableOpacity style={styles.locationFeedbackRetry} onPress={handleLocateUser} disabled={isLocatingUser} {...makeAccessibleButton('Tentar localização novamente')}>
+              <Text style={styles.locationFeedbackRetryText}>Tentar novamente</Text>
+            </TouchableOpacity>
             {showBrowserPermissionInstructions && (
               <TouchableOpacity
                 style={styles.locationFeedbackButton}
@@ -614,16 +800,27 @@ export default function MapScreen() {
                 <Text style={styles.locationFeedbackAction}>Ver instruções do navegador</Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity
-              style={styles.locationFeedbackButton}
-              onPress={() => { setLocationFeedback(null); setShowBrowserPermissionInstructions(false); }}
-              {...makeAccessibleButton('Fechar aviso de localização')}
-            >
-              <Text style={styles.locationFeedbackAction}>Fechar</Text>
-            </TouchableOpacity>
           </View>
         )}
-        {isGoogleRoutesPreview && ephemeralData?.previewData ? (
+        {locationEstimate && isDynamicRoutingEnabled ? (
+          <View style={styles.estimateResult}>
+            {locationEstimate.provider === 'google_routes' ? (
+              <GoogleRoutesMapNotice distanceMeters={locationEstimate.distance_m} durationSeconds={locationEstimate.duration_s} />
+            ) : (
+              <Text style={styles.estimateDetail}>Simulação de desenvolvimento: ~{Math.round(locationEstimate.duration_s / 60)} min · {(locationEstimate.distance_m / 1000).toFixed(1)} km. Não representa um trajeto real.</Text>
+            )}
+            <Text style={styles.estimateDetail}>Estimativa para carro a partir da posição obtida, sem trânsito em tempo real.</Text>
+            <Text style={styles.estimateDetail} accessibilityLiveRegion="polite">{trackingEnabled ? (trackingStatus !== 'watching' ? 'Iniciando acompanhamento...' : estimateLoading ? 'Atualizando estimativa...' : 'Acompanhamento ativo em primeiro plano. A atualização ocorre após pelo menos 30 segundos e 100 metros de movimento.') : 'Inicie o acompanhamento para atualizar a estimativa durante o trajeto.'}</Text>
+            {trackingEnabled && estimateError && <Text style={styles.estimateDetail}>O último valor exibido não está atualizado.</Text>}
+            {estimateError && <Text accessibilityRole="alert" style={styles.estimateError}>{estimateError}</Text>}
+            <TouchableOpacity onPress={trackingEnabled ? () => stopTracking('Acompanhamento interrompido.') : () => void handleStartTracking()} style={styles.estimateButton} {...makeAccessibleButton(trackingEnabled ? 'Parar acompanhamento' : 'Iniciar acompanhamento')}>
+              <Text style={styles.estimateButtonText}>{trackingEnabled ? 'Parar acompanhamento' : 'Iniciar acompanhamento'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => { if (trackingEnabledRef.current) stopTracking(); else { estimateGenerationRef.current += 1; setLocationEstimate(null); } }} style={styles.estimateButton} {...makeAccessibleButton('Voltar ao mapa')}>
+              <Text style={styles.estimateButtonText}>Voltar ao mapa</Text>
+            </TouchableOpacity>
+          </View>
+        ) : isGoogleRoutesPreview && ephemeralData?.previewData ? (
           <GoogleRoutesMapNotice
             distanceMeters={ephemeralData.previewData.distance_m}
             durationSeconds={ephemeralData.previewData.duration_s}
@@ -647,6 +844,7 @@ export default function MapScreen() {
             selectionPinLabel="Ponto de partida escolhido"
             userLocation={userLocation}
             userLocationLabel="Sua localização atual"
+            locateRequestId={locateRequestId}
             height="100%"
           />
         )}
@@ -665,27 +863,41 @@ export default function MapScreen() {
         )}
 
         {/* Floating action button to locate user on map */}
-        {!isSelectionMode && (
+        {!isSelectionMode && !locationEstimate && (
           <AccessibleMapControl
             style={[styles.locateUserButton, isLocatingUser && styles.locateUserButtonDisabled]}
             onPress={handleLocateUser}
-            disabled={isLocatingUser}
+            disabled={isLocatingUser || estimateLoading}
             label="Mostrar minha localização no mapa"
             hint="Obtém a sua posição GPS e destaca no mapa sem alterar a rota"
           >
             {isLocatingUser ? (
-              <ActivityIndicator size="small" color={theme.colors.brandForest} />
+              <ActivityIndicator size="small" color={theme.colors.surfaceWhite} />
             ) : (
               <Ionicons
-                name={userLocation ? 'navigate' : 'navigate-outline'}
-                size={18}
-                color={userLocation ? '#0284C7' : theme.colors.brandForest}
+                name="locate"
+                size={22}
+                color={theme.colors.surfaceWhite}
               />
             )}
             <Text style={[styles.locateUserText, Boolean(userLocation) && styles.locateUserTextActive]}>
-              {userLocation ? 'Minha localização' : 'Onde estou?'}
+              {isLocatingUser ? 'Localizando...' : userLocation ? 'Minha localização' : 'Onde estou?'}
             </Text>
           </AccessibleMapControl>
+        )}
+
+        {!isSelectionMode && !locationEstimate && userLocation && isDynamicRoutingEnabled && (
+          <View style={styles.estimateControl}>
+            <TouchableOpacity style={styles.estimateButton} onPress={() => void handleEstimateFromLocation()} disabled={estimateLoading} {...makeAccessibleButton('Calcular tempo até o destino')}>
+              <Text style={styles.estimateButtonText}>{estimateLoading ? 'Calculando...' : 'Calcular tempo até o destino'}</Text>
+            </TouchableOpacity>
+            {estimateError && <Text accessibilityRole="alert" style={styles.estimateError}>{estimateError}</Text>}
+          </View>
+        )}
+        {!isSelectionMode && userLocation && !isDynamicRoutingEnabled && (
+          <View style={styles.estimateControl} accessibilityLiveRegion="polite">
+            <Text style={styles.estimateError}>Estimativa de trajeto indisponível neste ambiente.</Text>
+          </View>
         )}
 
         {/* Selection bottom confirm / cancel action bar */}
@@ -1119,32 +1331,40 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   locateUserButton: {
+    display: 'flex',
     position: 'absolute',
     top: 12,
     left: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.surfaceWhite,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    gap: 9,
+    backgroundColor: theme.colors.brandForest,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
     borderRadius: theme.radii.full,
     ...theme.shadows.card,
     borderWidth: 1,
     borderColor: 'rgba(117, 155, 113, 0.3)',
     zIndex: 20,
-    minHeight: 44,
+    minHeight: 50,
   },
+  estimateResult: { flex: 1, padding: 20, gap: 12, backgroundColor: theme.colors.surfaceWhite },
+  estimateControl: { position: 'absolute', top: 74, left: 16, right: 16, alignItems: 'flex-start', gap: 8, zIndex: 19 },
+  estimateButton: { minHeight: 44, backgroundColor: theme.colors.brandForest, borderRadius: theme.radii.full, justifyContent: 'center', paddingHorizontal: 18 },
+  estimateButtonText: { ...theme.typography.labelMd, color: theme.colors.surfaceWhite, fontWeight: '700' },
+  estimateDetail: { ...theme.typography.bodySm, color: theme.colors.onSurface },
+  estimateError: { ...theme.typography.bodySm, color: theme.colors.error, backgroundColor: theme.colors.surfaceWhite, padding: 10 },
   locateUserButtonDisabled: {
     opacity: 0.7,
   },
   locateUserText: {
     ...theme.typography.labelSm,
-    color: theme.colors.brandForest,
+    color: theme.colors.surfaceWhite,
+    fontSize: 15,
     fontWeight: '700',
   },
   locateUserTextActive: {
-    color: '#0284C7',
+    color: theme.colors.surfaceWhite,
   },
   selectionModeHeader: {
     flexDirection: 'row',
@@ -1221,21 +1441,27 @@ const styles = StyleSheet.create({
   },
   locationFeedback: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    right: 12,
-    zIndex: 20,
+    top: 74,
+    left: 16,
+    right: 16,
+    maxWidth: 400,
+    zIndex: 30,
     flexDirection: 'column',
     alignItems: 'stretch',
     gap: 8,
-    backgroundColor: theme.colors.errorContainer,
-    borderColor: theme.colors.error,
+    backgroundColor: theme.colors.surfaceWhite,
+    borderColor: 'rgba(49, 94, 36, 0.2)',
     borderWidth: 1,
-    borderRadius: theme.radii.md,
-    padding: 10,
-    paddingTop: 54,
-    paddingLeft: 10,
+    borderRadius: theme.radii.xl,
+    padding: 16,
+    ...theme.shadows.card,
   },
+  locationFeedbackHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  locationFeedbackIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#EAF2E5', alignItems: 'center', justifyContent: 'center' },
+  locationFeedbackTitle: { ...theme.typography.titleMd, color: theme.colors.brandDeep, flex: 1 },
+  locationFeedbackClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  locationFeedbackRetry: { alignSelf: 'flex-start', backgroundColor: theme.colors.brandForest, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderRadius: theme.radii.full },
+  locationFeedbackRetryText: { ...theme.typography.labelMd, color: theme.colors.surfaceWhite, fontWeight: '700' },
   locationFeedbackText: {
     ...theme.typography.bodySm,
     color: theme.colors.onSurface,

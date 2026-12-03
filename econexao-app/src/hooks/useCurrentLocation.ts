@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import * as Location from 'expo-location';
+import { Platform } from 'react-native';
 
 export type LocationStateStatus =
   | 'idle'
@@ -40,6 +41,18 @@ export interface UseCurrentLocationReturn extends UseCurrentLocationState {
 
 const ACCURACY_THRESHOLD_METERS = 1000;
 const LOCATION_TIMEOUT_MS = 10000;
+
+async function withLocationTimeout<T>(promise: Promise<T>, timeoutMs = LOCATION_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('LOCATION_TIMEOUT')), timeoutMs); }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 export function useCurrentLocation(): UseCurrentLocationReturn {
   const [state, setState] = useState<UseCurrentLocationState>({
@@ -92,8 +105,29 @@ export function useCurrentLocation(): UseCurrentLocationReturn {
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     try {
+      // On web, asking for permission through Expo already fetches a position.
+      // Request it once directly, with a bounded browser timeout.
+      if (Platform.OS === 'web') {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          throw new Error('A localização não está disponível neste navegador.');
+        }
+        const position = await withLocationTimeout(new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false, timeout: 20000, maximumAge: 60000,
+          });
+        }), 25000);
+        const coords: LocationCoordinates = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        };
+        const inaccurate = coords.accuracy !== null && coords.accuracy > ACCURACY_THRESHOLD_METERS;
+        const result: LocationResult = { success: true, status: inaccurate ? 'inaccurate' : 'ready', coords, errorMessage: inaccurate ? 'A precisão da localização obtida é baixa.' : null, canAskAgain: true };
+        if (isMountedRef.current) setState({ status: result.status, coords, errorMessage: result.errorMessage, canAskAgain: true });
+        return result;
+      }
       // 1. Check if location services are enabled on the device
-      const servicesEnabled = await Location.hasServicesEnabledAsync();
+      const servicesEnabled = await withLocationTimeout(Location.hasServicesEnabledAsync());
       if (!servicesEnabled) {
         const result: LocationResult = {
           success: false,
@@ -114,11 +148,11 @@ export function useCurrentLocation(): UseCurrentLocationReturn {
       }
 
       // 2. Check existing foreground permissions first
-      let permissionResponse = await Location.getForegroundPermissionsAsync();
+      let permissionResponse = await withLocationTimeout(Location.getForegroundPermissionsAsync());
 
       // If not granted and can ask again, request foreground permission
       if (permissionResponse.status !== Location.PermissionStatus.GRANTED && permissionResponse.canAskAgain) {
-        permissionResponse = await Location.requestForegroundPermissionsAsync();
+        permissionResponse = await withLocationTimeout(Location.requestForegroundPermissionsAsync(), 30000);
       }
 
       if (permissionResponse.status !== Location.PermissionStatus.GRANTED) {
@@ -213,10 +247,14 @@ export function useCurrentLocation(): UseCurrentLocationReturn {
         timeoutId = null;
       }
 
-      const isTimeout = err instanceof Error && err.message === 'LOCATION_TIMEOUT';
-      const status: LocationStateStatus = isTimeout ? 'timeout' : 'error';
+      const code = typeof err === 'object' && err !== null && 'code' in err ? (err as { code?: unknown }).code : undefined;
+      const isTimeout = (err instanceof Error && err.message === 'LOCATION_TIMEOUT') || code === 3;
+      const denied = code === 1;
+      const status: LocationStateStatus = isTimeout ? 'timeout' : denied ? 'denied' : 'error';
       const errorMessage = isTimeout
         ? 'Tempo limite esgotado ao tentar obter a localização.'
+        : denied ? 'A permissão de localização foi negada no navegador.'
+        : code === 2 ? 'O dispositivo não conseguiu determinar sua localização.'
         : err instanceof Error
         ? err.message
         : 'Erro ao obter localização.';

@@ -8,7 +8,12 @@ jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
 }));
 
+jest.mock('../../hooks/useReducedMotion', () => ({
+  useReducedMotion: () => true,
+}));
+
 jest.mock('expo-router', () => ({
+  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
   useRouter: () => ({
     push: jest.fn(),
     back: jest.fn(),

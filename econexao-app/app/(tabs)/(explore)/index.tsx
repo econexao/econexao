@@ -8,6 +8,7 @@ import {
   View,
   ImageBackground,
   Image,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RegionSelectorModal } from '../../../src/components/common/RegionSelectorModal';
 import { EmptyStateView, ErrorStateView, LoadingView } from '../../../src/components/common/UIStateViews';
 import { MotionBlock } from '../../../src/components/common/MotionBlock';
+import { ButtonSheen } from '../../../src/components/common/ButtonSheen';
 import { RouteCarouselSection } from '../../../src/components/routes/RouteCarouselSection';
 import { useApp } from '../../../src/hooks/useApp';
 import { useAuth } from '../../../src/hooks/useAuth';
@@ -106,15 +108,16 @@ export default function HomeScreen() {
             </View>
 
             <View style={[styles.heroTextContainer, isDesktop && styles.heroTextContainerDesktop]}>
-              <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>
-                Descubra destinos,{'\n'}viva experiências
-              </Text>
+              <View accessible accessibilityRole="header" accessibilityLabel="Descubra destinos, viva experiências.">
+                <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>Descubra destinos,</Text>
+                <Text style={[styles.heroScript, isDesktop && styles.heroScriptDesktop]}>viva experiências.</Text>
+              </View>
             </View>
 
             <View style={[styles.heroControls, isDesktop && styles.heroControlsDesktop]}>
               {/* Pílula de seleção de região */}
               <TouchableOpacity
-                style={styles.regionSelectorPill}
+                style={[styles.regionSelectorPill, isDesktop && styles.regionSelectorPillDesktop]}
                 onPress={() => setIsRegionModalOpen(true)}
                 {...makeAccessibleButton(
                   `Região atual: ${regionName}`,
@@ -138,6 +141,7 @@ export default function HomeScreen() {
                 onPress={() => router.push('/(tabs)/(routes)')}
                 {...makeAccessibleButton('Descobrir rotas', 'Navega para o catálogo de rotas')}
               >
+                <ButtonSheen />
                 <Text style={styles.ctaButtonText}>Descobrir Rotas</Text>
                 <Ionicons name="arrow-forward" size={18} color={theme.colors.onPrimary} />
               </TouchableOpacity>
@@ -267,6 +271,7 @@ export default function HomeScreen() {
                   <EmptyStateView
                     title="Nenhuma rota salva"
                     message="Explore as rotas e toque no marcador para salvar seus destinos preferidos."
+                    illustration={require('../../../assets/images/saved-routes-empty.png')}
                   />
                 </View>
               )}
@@ -314,7 +319,8 @@ const styles = StyleSheet.create({
     marginBottom: 36,
   },
   heroLogoContainer: {
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    alignSelf: 'center',
     marginBottom: 16,
     width: '100%',
     maxWidth: 340,
@@ -328,12 +334,22 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heroTitle: {
-    ...theme.typography.displayLg,
+    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia' }),
     color: theme.colors.surfaceWhite,
-    fontWeight: '800',
-    fontSize: 36,
-    lineHeight: 42,
+    fontWeight: '700',
+    fontSize: 32,
+    lineHeight: 39,
     textShadowColor: 'rgba(0, 0, 0, 0.55)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 6,
+  },
+  heroScript: {
+    color: theme.colors.surfaceWhite,
+    fontFamily: 'MarckScript_400Regular',
+    fontSize: 40,
+    lineHeight: 48,
+    marginTop: -8,
+    textShadowColor: 'rgba(0, 0, 0, 0.65)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 6,
   },
@@ -373,7 +389,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 14,
   },
+  regionSelectorPillDesktop: { alignSelf: 'center' },
   ctaButton: {
+    position: 'relative',
     backgroundColor: theme.colors.brandForest,
     paddingVertical: 15,
     paddingHorizontal: 24,
@@ -464,11 +482,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heroTitleDesktop: {
-    fontSize: 48,
-    lineHeight: 56,
+    fontSize: 44,
+    lineHeight: 54,
     maxWidth: 720,
     textAlign: 'center',
   },
+  heroScriptDesktop: { fontSize: 55, lineHeight: 65, textAlign: 'center', marginTop: -10 },
   heroControlsDesktop: {
     flexDirection: 'row',
     alignItems: 'center',
