@@ -60,11 +60,17 @@ export const PREVIEW_ROUTES: RouteSummary[] = [
   },
 ];
 
-export const isPreviewRoute = (route: { id?: string | null; slug?: string | null }): boolean => {
-  return Boolean(
-    route.id?.startsWith('preview-route-') ||
-    route.slug === 'rota-alter-do-chao' ||
-    route.slug === 'rota-praia-do-amor' ||
+const isPraiaDoAmorSlug = (slug?: string | null): boolean =>
+  slug === 'rota-alter-do-chao' || slug === 'rota-praia-do-amor';
+
+export const isPreviewRoute = (route: {
+  id?: string | null;
+  slug?: string | null;
+  status?: string | null;
+}): boolean => {
+  if (route.id?.startsWith('preview-route-')) return true;
+  if (isPraiaDoAmorSlug(route.slug)) return !route.id || route.status !== 'active';
+  return (
     route.slug === 'rota-ponta-de-pedras' ||
     route.slug === 'rota-vila-socorro' ||
     route.slug === 'rota-aramanai'
@@ -144,11 +150,19 @@ export function mergeRoutesWithPreviews(
     return sortRoutesByGalleryPhotoCount(apiRoutes);
   }
 
-  const existingSlugs = new Set(apiRoutes.map((r) => r.slug));
-  const missingPreviews = PREVIEW_ROUTES.filter((p) => !existingSlugs.has(p.slug));
+  const availablePraiaDoAmor =
+    apiRoutes.find((r) => r.slug === 'rota-alter-do-chao' && isRouteAvailable(r)) ??
+    apiRoutes.find((r) => r.slug === 'rota-praia-do-amor' && isRouteAvailable(r));
+  const visibleApiRoutes = apiRoutes.filter(
+    (r) => !isPraiaDoAmorSlug(r.slug) || r === availablePraiaDoAmor
+  );
+  const existingSlugs = new Set(visibleApiRoutes.map((r) => r.slug));
+  const missingPreviews = PREVIEW_ROUTES.filter((p) =>
+    isPraiaDoAmorSlug(p.slug) ? !availablePraiaDoAmor : !existingSlugs.has(p.slug)
+  );
 
-  const activeApiRoutes = apiRoutes.filter((r) => !isPreviewRoute(r) && r.status === 'active');
-  const inactiveApiRoutes = apiRoutes.filter((r) => !isPreviewRoute(r) && r.status !== 'active');
+  const activeApiRoutes = visibleApiRoutes.filter((r) => !isPreviewRoute(r) && r.status === 'active');
+  const inactiveApiRoutes = visibleApiRoutes.filter((r) => !isPreviewRoute(r) && r.status !== 'active');
 
   const sortedActiveApiRoutes = sortRoutesByGalleryPhotoCount(activeApiRoutes);
   const sortedInactiveApiRoutes = sortRoutesByGalleryPhotoCount(inactiveApiRoutes);
