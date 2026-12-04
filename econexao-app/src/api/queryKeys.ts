@@ -22,6 +22,7 @@ export const queryKeys = {
         },
       ] as const,
     detail: (routeId: string) => ['routes', 'detail', routeId] as const,
+    bySlug: (slug: string) => ['routes', 'by-slug', slug] as const,
     origins: (routeId: string) => ['routes', 'origins', routeId] as const,
     geometry: (routeId: string, originId: string) =>
       ['routes', 'geometry', routeId, originId] as const,

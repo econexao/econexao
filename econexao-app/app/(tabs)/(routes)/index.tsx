@@ -1,3 +1,4 @@
+import { routeHref } from '../../../src/components/routes/routeLinks';
 import { DeveloperCredits } from '../../../src/components/common/DeveloperCredits';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -96,7 +97,7 @@ export default function RoutesScreen() {
                       route={route}
                       isFavorite={isFav}
                       onPrefetch={isAvailable && queryClient ? () => prefetchRouteData(queryClient, route.id) : undefined}
-                      onPress={isAvailable ? () => router.push(`/route/${route.id}`) : undefined}
+                      onPress={isAvailable ? () => router.push(routeHref(route.id, route.slug)) : undefined}
                       onToggleFavorite={isAvailable ? () => toggleFavorite(route, isFav) : undefined}
                     />
                   </MotionBlock>

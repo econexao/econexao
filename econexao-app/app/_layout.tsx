@@ -36,6 +36,7 @@ function LayoutContent() {
         <Stack.Screen name="route/[routeId]/index" options={{ headerShown: false }} />
         <Stack.Screen name="route/[routeId]/map" options={{ headerShown: false }} />
         <Stack.Screen name="route/[routeId]/catalog" options={{ headerShown: false }} />
+        <Stack.Screen name="rota/[routeSlug]" options={{ headerShown: false }} />
         <Stack.Screen name="actor/[actorId]" options={{ headerShown: false }} />
         <Stack.Screen
           name="admin/index"

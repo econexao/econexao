@@ -1,3 +1,4 @@
+import { routeHref } from '../../../src/components/routes/routeLinks';
 import { DeveloperCredits } from '../../../src/components/common/DeveloperCredits';
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -35,7 +36,7 @@ export default function FavoriteRoutesScreen() {
             <RouteCard
               key={route.id}
               route={route}
-              onPress={() => router.push(`/route/${route.id}`)}
+              onPress={() => router.push(routeHref(route.id, route.slug))}
               isFavorite={true}
               onToggleFavorite={() =>
                 toggleFavoriteRoute.mutate({

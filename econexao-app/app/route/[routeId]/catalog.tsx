@@ -1,6 +1,8 @@
+import { useResolvedRoute } from '../../../src/components/routes/ResolvedRouteContext';
+import { routeHref, useCanonicalRouteUrl } from '../../../src/components/routes/routeLinks';
 import { DeveloperCredits } from '../../../src/components/common/DeveloperCredits';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { CategoryFilters } from '../../../src/components/catalog/CategoryFilters';
@@ -9,16 +11,22 @@ import { MotionBlock } from '../../../src/components/common/MotionBlock';
 import { AppHeader } from '../../../src/components/common/AppHeader';
 import { ErrorStateView, LoadingView } from '../../../src/components/common/UIStateViews';
 import { SearchInput } from '../../../src/components/common/SearchInput';
-import { flattenUniquePages, useActorCategoriesQuery, useInfiniteRouteActorsQuery, useMyFavoriteActorsQuery } from '../../../src/hooks/queries';
+import { flattenUniquePages, useActorCategoriesQuery, useInfiniteRouteActorsQuery, useMyFavoriteActorsQuery, useRouteDetailQuery } from '../../../src/hooks/queries';
 import { useOptimisticFavoriteActor } from '../../../src/hooks/useOptimisticFavoriteActor';
 import { useAuth } from '../../../src/hooks/useAuth';
 import { theme } from '../../../src/theme/theme';
 import type { ActorSummary } from '../../../src/api/types';
 
+function CanonicalCatalogUrl({ routeId }: { routeId: string }) {
+  const detail = useRouteDetailQuery(routeId);
+  useCanonicalRouteUrl(routeId, detail.data?.slug, 'catalog');
+  return null;
+}
+
 export default function CatalogScreen() {
   const router = useRouter();
   const {
-    routeId = '',
+    routeId: legacyId = '',
     originId,
     actorId,
     category: initialCategory,
@@ -30,6 +38,7 @@ export default function CatalogScreen() {
     category?: string;
     q?: string;
   }>();
+  const { id: routeId, slug } = useResolvedRoute(legacyId);
 
   const [q, setQ] = useState(initialQuery?.trim() || '');
   const [debouncedQ, setDebouncedQ] = useState(initialQuery?.trim() || '');
@@ -71,7 +80,7 @@ export default function CatalogScreen() {
       .filter((id: string): id is string => Boolean(id))
   );
 
-  const fallbackRoute = routeId ? `/route/${encodeURIComponent(routeId)}` : '/(tabs)/(routes)';
+  const fallbackRoute = routeId ? routeHref(routeId, slug) : '/(tabs)/(routes)';
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -82,6 +91,7 @@ export default function CatalogScreen() {
 
   return (
     <View style={styles.container}>
+      {Platform.OS === 'web' && !slug && <CanonicalCatalogUrl routeId={routeId} />}
       <AppHeader
         showBack
         fallbackHref={fallbackRoute}

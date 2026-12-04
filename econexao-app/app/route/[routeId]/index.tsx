@@ -1,3 +1,5 @@
+import { useResolvedRoute } from '../../../src/components/routes/ResolvedRouteContext';
+import { routeHref, useCanonicalRouteUrl } from '../../../src/components/routes/routeLinks';
 import { DeveloperCredits } from '../../../src/components/common/DeveloperCredits';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, Alert, ActivityIndicator, AccessibilityInfo, Image } from 'react-native';
@@ -37,6 +39,7 @@ import type { LocationCoordinates } from '../../../src/hooks/useCurrentLocation'
 
 const routePath = (
   routeId: string,
+  slug: string | undefined,
   destination: 'map' | 'catalog',
   originId?: string,
   actorId?: string,
@@ -51,7 +54,7 @@ const routePath = (
   if (category) query.set('category', category);
   if (mode) query.set('mode', mode);
   const suffix = query.toString();
-  return `/route/${encodeURIComponent(routeId)}/${destination}${suffix ? `?${suffix}` : ''}`;
+  return `${routeHref(routeId, slug, destination)}${suffix ? `?${suffix}` : ''}`;
 };
 
 export default function RouteDetailScreen() {
@@ -68,16 +71,19 @@ export default function RouteDetailScreen() {
   }
   const auth = React.useContext(AuthContext);
   const user = auth?.user;
-  const { routeId = '', originId: initialOriginId, actorId } = useLocalSearchParams<{
+  const { routeId: legacyId = '', originId: initialOriginId, actorId } = useLocalSearchParams<{
     routeId: string;
     originId?: string;
     actorId?: string;
   }>();
+  const { id: routeId, slug } = useResolvedRoute(legacyId);
 
   const [isStartingTrip, setIsStartingTrip] = useState(false);
   const [showTripModal, setShowTripModal] = useState(false);
   const [isTripSuccess, setIsTripSuccess] = useState(false);
   const detail = useRouteDetailQuery(routeId);
+  const publicSlug = slug ?? detail.data?.slug;
+  useCanonicalRouteUrl(routeId, publicSlug);
   useRouteUsage('route_detail_opened', routeId, !detail.isPending && !detail.isError && detail.data?.id === routeId);
 
   const [originId, setOriginId] = useState<string | undefined>(initialOriginId);
@@ -165,7 +171,7 @@ export default function RouteDetailScreen() {
 
   const handleStartSelectOnMap = () => {
     if (!isDynamicRoutingEnabled) return;
-    router.push(routePath(routeId, 'map', isCustomLocation ? undefined : effectiveOrigin, actorId, undefined, 'select-origin'));
+    router.push(routePath(routeId, publicSlug, 'map', isCustomLocation ? undefined : effectiveOrigin, actorId, undefined, 'select-origin'));
   };
 
   const handleOpenTripModal = () => {
@@ -283,11 +289,11 @@ export default function RouteDetailScreen() {
         originType: originId || MY_LOCATION_ORIGIN_ID,
       });
     }
-    router.push(routePath(routeId, 'map', isCustomLocation ? undefined : effectiveOrigin, selectedActorId ?? actorId));
+    router.push(routePath(routeId, publicSlug, 'map', isCustomLocation ? undefined : effectiveOrigin, selectedActorId ?? actorId));
   };
 
   const handleOpenFullCatalog = (category?: string) => {
-    router.push(routePath(routeId, 'catalog', isCustomLocation ? undefined : effectiveOrigin, actorId, category));
+    router.push(routePath(routeId, publicSlug, 'catalog', isCustomLocation ? undefined : effectiveOrigin, actorId, category));
   };
 
   const quickActionsSection = (

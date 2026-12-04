@@ -277,6 +277,10 @@ export class ApiClient {
     return this.request<RouteDetailEnvelope>(`/routes/${routeId}`, {}, false, false);
   }
 
+  public async getRouteDetailBySlug(slug: string, signal?: AbortSignal): Promise<RouteDetailEnvelope> {
+    return this.request<RouteDetailEnvelope>(`/routes/by-slug/${encodeURIComponent(slug)}`, { signal }, false, false);
+  }
+
   public async getRouteOrigins(routeId: string): Promise<RouteOriginListEnvelope> {
     return this.request<RouteOriginListEnvelope>(`/routes/${routeId}/origins`, {}, false, false);
   }

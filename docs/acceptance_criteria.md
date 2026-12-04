@@ -72,6 +72,8 @@ Estes cenários complementam as tasks. Cada fluxo deve ser testado em todas as p
   possível uso futuro.
 - Retry repete request; Voltar não é usado como retry.
 
+- Na web, o link para uma rota ativa usa o nome cadastrado no endereço, como `/rota/raizes-do-xingu`. Links anteriores com UUID continuam abrindo o detalhe, o mapa ou o catálogo, com os parâmetros da URL preservados.
+
 ### AC-ROUTE-02 — Origens e posição do usuário
 
 - Seletor compacto permite escolher entre as origens oficiais homologadas (Porto, Aeroporto, Rodoviária), atualizando distância, geometria e corredor de atores.
