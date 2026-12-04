@@ -11,6 +11,7 @@ from typing import Annotated
 
 from fastapi import Header, HTTPException, status
 
+from app.core.editorial_policy import requires_separate_publisher
 from app.models.domain import (
     EditorialInvitation,
     EditorialMembership,
@@ -153,7 +154,11 @@ class EditorialAuthorizationService:
                 detail="A transição exige justificativa.",
             )
         await self.require_capability(context, capability)
-        if target_status == "published" and resource.author_id == context.actor_id:
+        if (
+            target_status == "published"
+            and resource.author_id == context.actor_id
+            and requires_separate_publisher(resource.resource_type)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="O autor não pode publicar o próprio conteúdo.",

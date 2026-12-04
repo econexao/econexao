@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.editorial_policy import requires_separate_publisher
 from app.models.domain import (
     Actor,
     ActorExternalRef,
@@ -292,7 +293,11 @@ class WorkflowAdminRepository:
                 f"esperada {expected_version}."
             )
 
-        if target_status == "published" and state.author_id == actor_id:
+        if (
+            target_status == "published"
+            and state.author_id == actor_id
+            and requires_separate_publisher(resource_type)
+        ):
             raise PermissionError(
                 "Segregação de funções: o autor não pode publicar o próprio conteúdo."
             )
