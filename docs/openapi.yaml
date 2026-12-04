@@ -2951,6 +2951,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/routes/by-slug/{slug}:
+    get:
+      tags:
+      - Territorial - Routes
+      summary: Detalhes de uma rota pelo slug
+      description: Retorna os detalhes de uma rota ativa pelo slug cadastrado.
+      operationId: get_route_detail_by_slug_api_v1_routes_by_slug__slug__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 150
+          title: Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteDetailEnvelope'
+        '404':
+          description: Rota não encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/routes/{route_id}:
     get:
       tags:

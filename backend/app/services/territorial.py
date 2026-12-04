@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.pagination import decode_cursor, encode_cursor
 from app.core.taxonomy import get_canonical_category
+from app.models.domain import Route
 from app.repositories.territorial import TerritorialRepository
 from app.schemas.envelopes import (
     ActorCategoryListEnvelope,
@@ -220,6 +221,17 @@ class TerritorialService:
         self, route_id: uuid.UUID, user_id: uuid.UUID | None = None
     ) -> RouteDetailEnvelope | None:
         route = await self.repo.get_route_by_id(route_id)
+        return await self._build_route_detail(route, user_id)
+
+    async def get_route_detail_by_slug(
+        self, slug: str, user_id: uuid.UUID | None = None
+    ) -> RouteDetailEnvelope | None:
+        route = await self.repo.get_route_by_slug(slug)
+        return await self._build_route_detail(route, user_id)
+
+    async def _build_route_detail(
+        self, route: Route | None, user_id: uuid.UUID | None
+    ) -> RouteDetailEnvelope | None:
         if not route:
             return None
 

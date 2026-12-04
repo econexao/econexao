@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 
 from app.connectors.routing_connector import (
     RoutingNoRouteFoundError,
@@ -89,6 +89,40 @@ async def list_routes(
         raise HTTPException(status_code=422, detail="Cursor de paginação inválido.") from None
 
 
+def _detail_response(
+    detail: RouteDetailEnvelope | None, response: Response, current_user: AuthenticatedUser | None
+) -> RouteDetailEnvelope:
+    if not detail:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="A rota solicitada não foi encontrada.",
+        )
+    if not current_user:
+        response.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
+    else:
+        response.headers["Cache-Control"] = "private, no-cache"
+    return detail
+
+
+@router.get(
+    "/by-slug/{slug}",
+    response_model=RouteDetailEnvelope,
+    summary="Detalhes de uma rota pelo slug",
+    description="Retorna os detalhes de uma rota ativa pelo slug cadastrado.",
+    responses={404: {"model": ErrorResponse, "description": "Rota não encontrada."}},
+)
+async def get_route_detail_by_slug(
+    slug: Annotated[str, Path(min_length=1, max_length=150)],
+    response: Response,
+    service: TerritorialServiceDep,
+    current_user: OptionalUserDep,
+) -> RouteDetailEnvelope:
+    detail = await service.get_route_detail_by_slug(
+        slug, user_id=current_user.id if current_user else None
+    )
+    return _detail_response(detail, response, current_user)
+
+
 @router.get(
     "/{route_id}",
     response_model=RouteDetailEnvelope,
@@ -102,19 +136,10 @@ async def get_route_detail(
     service: TerritorialServiceDep,
     current_user: OptionalUserDep,
 ) -> RouteDetailEnvelope:
-    if not current_user:
-        response.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=600"
-    else:
-        response.headers["Cache-Control"] = "private, no-cache"
     detail = await service.get_route_detail(
         route_id, user_id=current_user.id if current_user else None
     )
-    if not detail:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="A rota solicitada não foi encontrada.",
-        )
-    return detail
+    return _detail_response(detail, response, current_user)
 
 
 @router.get(
