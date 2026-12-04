@@ -102,19 +102,6 @@ export default function LegalAndPrivacyScreen() {
       <AppHeader showBack fallbackHref="/(tabs)/(profile)" title="Termos & Privacidade" />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Aviso de Pré-Publicação */}
-        <View style={[styles.preReleaseNoticeCard, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
-          <View style={styles.noticeHeader}>
-            <Ionicons name="information-circle" size={20} color="#B45309" />
-            <Text style={[styles.noticeTitle, { color: '#92400E' }]}>
-              Versão em Desenvolvimento / Pré-Publicação
-            </Text>
-          </View>
-          <Text style={[styles.noticeText, { color: '#92400E' }]}>
-            Esta política reflete as regras aprovadas pelo proprietário do projeto para desenvolvimento local e validação. Os dados de identificação cadastral formal do controlador estão pendentes de preenchimento antes da publicação final em produção.
-          </Text>
-        </View>
-
         {/* Política de Localização Dinâmica e Rotas */}
         <View
           style={[
@@ -473,25 +460,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 16,
-  },
-  preReleaseNoticeCard: {
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 6,
-  },
-  noticeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  noticeTitle: {
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  noticeText: {
-    fontSize: 12,
-    lineHeight: 18,
   },
   card: {
     padding: 18,
