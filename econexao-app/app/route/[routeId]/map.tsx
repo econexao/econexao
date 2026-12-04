@@ -1,3 +1,5 @@
+import { useResolvedRoute } from '../../../src/components/routes/ResolvedRouteContext';
+import { routeHref, useCanonicalRouteUrl } from '../../../src/components/routes/routeLinks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AccessibilityInfo, Image, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -97,7 +99,7 @@ export default function MapScreen() {
   }
 
   const {
-    routeId = '',
+    routeId: legacyId = '',
     originId,
     actorId: initialActorId,
     mode: initialMode,
@@ -113,9 +115,10 @@ export default function MapScreen() {
     category?: string;
     q?: string;
   }>();
+  const { id: routeId, slug } = useResolvedRoute(legacyId);
 
   const onRouteMapLoaded = useRouteUsage('route_map_loaded', routeId);
-  const fallbackRoute = routeId ? `/route/${encodeURIComponent(routeId)}` : '/(tabs)/(routes)';
+  const fallbackRoute = routeId ? routeHref(routeId, slug) : '/(tabs)/(routes)';
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -279,6 +282,8 @@ export default function MapScreen() {
     if (trackingEnabled && trackingStatus === 'watching') AccessibilityInfo.announceForAccessibility('Acompanhamento em primeiro plano iniciado.');
   }, [trackingEnabled, trackingStatus]);
   const routeDetail = useRouteDetailQuery(routeId);
+  const publicSlug = slug ?? routeDetail.data?.slug;
+  useCanonicalRouteUrl(routeId, publicSlug, 'map');
   const destinationCover = routeDetail.data ? getRouteCoverImage(routeDetail.data) : undefined;
   const actorsQuery = useRouteActorsQuery(routeId, {
     origin_id: originId,
@@ -1225,7 +1230,7 @@ export default function MapScreen() {
                   if (targetActorId) {
                     closeActorSheet();
                     router.push(
-                      `/route/${encodeURIComponent(routeId)}/catalog?${new URLSearchParams({
+                      `${routeHref(routeId, publicSlug, 'catalog')}?${new URLSearchParams({
                         ...(originId ? { originId } : {}),
                         actorId: targetActorId,
                         ...(selectedCategory ? { category: selectedCategory } : {}),

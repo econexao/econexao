@@ -1,3 +1,4 @@
+import { routeHref } from '../../../src/components/routes/routeLinks';
 import { DeveloperCredits } from '../../../src/components/common/DeveloperCredits';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -157,7 +158,7 @@ export default function HomeScreen() {
               savedRouteIds={savedRouteIds}
               onSelectRoute={(route) => {
                 if (isRouteAvailable(route)) {
-                  router.push(`/route/${route.id}`);
+                  router.push(routeHref(route.id, route.slug));
                 }
               }}
               onToggleFavorite={(route, currentFav) => {
@@ -225,7 +226,7 @@ export default function HomeScreen() {
                 onPress: () => router.push('/(tabs)/(profile)/favorite-routes'),
               }}
               onSelectRoute={(route) => {
-                router.push(`/route/${route.id}`);
+                router.push(routeHref(route.id, route.slug));
               }}
               onToggleFavorite={(route) => {
                 toggleFavorite(route, true);

@@ -336,6 +336,49 @@ async function setupApiMocks(page: import('@playwright/test').Page) {
   });
 }
 
+test('Endereço amigável resolve o UUID e preserva links antigos', async ({ page }) => {
+  await setupApiMocks(page);
+  const id = 'a17a314a-0000-4000-8000-000000000006';
+  const slug = 'rota-raizes-do-xingu';
+  const detail = { ...MOCK_ROUTE, id, slug, title: 'Sítio Raízes do Xingu', city: 'Brasil Novo', state_code: 'PA' };
+  const respond = (route: import('@playwright/test').Route) => route.fulfill({ json: { data: detail } });
+  await page.route(`**/api/v1/routes/by-slug/${slug}`, respond);
+  await page.route(`**/api/v1/routes/${id}`, respond);
+  await page.route('**/api/v1/routes/by-slug/rota-inexistente', (route) =>
+    route.fulfill({ status: 404, json: { detail: 'Rota não encontrada.' } }),
+  );
+  await page.route(`**/api/v1/routes/by-slug/${slug}`, (route) =>
+    route.fulfill({ status: 500, json: { detail: 'Falha de teste.' } }),
+    { times: 1 },
+  );
+
+  await page.goto('/rota/raizes-do-xingu');
+  await page.getByRole('button', { name: 'Tentar Novamente' }).click();
+  await expect(page.getByRole('button', { name: 'Ver trajeto no mapa' })).toBeVisible();
+
+  await page.goto(`/route/${id}?originId=origin-aeroporto`);
+  await expect(page).toHaveURL(/\/rota\/raizes-do-xingu\?originId=origin-aeroporto$/);
+  await expect(page.getByRole('button', { name: 'Ver trajeto no mapa' })).toBeVisible();
+
+  await page.reload();
+  const mapRequest = page.waitForRequest((request) => new URL(request.url()).pathname === `/api/v1/routes/${id}/map`);
+  await page.getByRole('button', { name: 'Ver trajeto no mapa' }).click();
+  await expect(page).toHaveURL(/\/rota\/raizes-do-xingu\/map\?originId=origin-aeroporto$/);
+  await mapRequest;
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Ver trajeto no mapa' })).toBeVisible();
+
+  await page.goto(`/route/${id}/map?originId=origin-porto`);
+  await expect(page).toHaveURL(/\/rota\/raizes-do-xingu\/map\?originId=origin-porto$/);
+
+  await page.goto(`/route/${id}/catalog?category=alimentacao&q=cafe`);
+  await expect(page).toHaveURL(/\/rota\/raizes-do-xingu\/catalog\?category=alimentacao&q=cafe$/);
+  await expect(page.getByPlaceholder('Buscar lugares e serviços na rota...')).toHaveValue('cafe');
+
+  await page.goto('/rota/inexistente');
+  await expect(page.getByText('Rota não encontrada', { exact: true })).toBeVisible();
+});
+
 test.describe('Validação em Navegador Real & Acessibilidade WCAG 2.1 AA (ECO-2101 / ECO-2307 / ECO-2315)', () => {
   test.beforeEach(async ({ page }) => {
     await setupApiMocks(page);
