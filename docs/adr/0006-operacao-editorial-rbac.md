@@ -99,8 +99,9 @@ Todas as ações administrativas e editoriais geram um registro imutável na tab
 
 ## 6. Segregação de Funções (Separation of Duties)
 
-Para prevenir auto-aprovação de conteúdo:
-- Um `editor` **não pode aprovar ou publicar o próprio rascunho**, mesmo que também possua o papel de `publisher` em outro contexto (aplicado via check de identidade `actor_id != author_id` na transição de status).
+Para prevenir autoaprovação de conteúdo, a transição para `published` exige um publicador diferente do autor. A autorização é verificada na transição e no repositório, com base em `actor_id` e `author_id`.
+
+**Exceção para rotas em staging.** Uma conta editorial com a capability `content.publish` pode publicar uma rota de sua autoria em `APP_ENV=staging`. A rota deve passar de `draft` para `review` e atender ao Publish Guard. A autenticação, o escopo editorial e o registro de auditoria são obrigatórios. A segregação se aplica aos demais ambientes e tipos de recurso.
 
 ---
 
@@ -109,7 +110,7 @@ Para prevenir auto-aprovação de conteúdo:
 Decisão formal registrada pelo proprietário:
 
 - [x] **Aprovado na íntegra:** Papéis (`admin`, `editor`, `reviewer`, `publisher`), máquina de estados (`draft` → `review` → `published` / `archived`), Publish Guard e audit trail inalterável conforme detalhado.
-- [ ] **Aprovar com modificações:** (Nenhuma modificação solicitada).
+- [x] **Ajuste posterior para staging (04/12/2026):** O owner solicitou simplificar o fluxo de publicação durante o desenvolvimento. A exceção para rotas está definida na seção 6.
 
 ---
 
