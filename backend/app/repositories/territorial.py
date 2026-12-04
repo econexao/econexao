@@ -11,6 +11,7 @@ from geoalchemy2.functions import ST_X, ST_Y, ST_AsGeoJSON
 from sqlalchemy import and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.domain import (
     AccessibilityFeature,
@@ -120,10 +121,17 @@ class TerritorialRepository:
 
     async def get_route_by_id(self, route_id: uuid.UUID) -> Route | None:
         """Fetch route detail by ID with preloaded origins."""
+        return await self._get_active_route(Route.id == route_id)
+
+    async def get_route_by_slug(self, slug: str) -> Route | None:
+        """Fetch route detail by its exact public slug with preloaded origins."""
+        return await self._get_active_route(Route.slug == slug)
+
+    async def _get_active_route(self, identity: ColumnElement[bool]) -> Route | None:
         stmt = (
             select(Route)
             .options(joinedload(Route.origins))
-            .where(Route.id == route_id, Route.deleted_at.is_(None), Route.status == "active")
+            .where(identity, Route.deleted_at.is_(None), Route.status == "active")
         )
         return typing_cast(Route | None, await self.db.scalar(stmt))
 
