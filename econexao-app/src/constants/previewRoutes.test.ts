@@ -59,6 +59,21 @@ describe('previewRoutes', () => {
     expect(merged[4].slug).toBe('rota-aramanai');
   });
 
+  it('replaces the Praia do Amor preview with one available API route', () => {
+    const preview = PREVIEW_ROUTES[0];
+    const canonical = { ...preview, id: '797de3a7-06dc-4c23-abc5-678f62a2a2c1' };
+    const alias = { ...canonical, id: '5a101516-bd8f-4a74-bd57-d8173fe38f5b', slug: 'rota-praia-do-amor' };
+    const unavailable = { ...canonical, status: 'inactive' };
+    const praia = (routes: RouteSummary[]) =>
+      mergeRoutesWithPreviews(routes).filter((route) => route.title === preview.title);
+
+    expect(praia([alias])).toEqual([alias]);
+    expect(praia([alias, canonical])).toEqual([canonical]);
+    expect(praia([unavailable])).toEqual([preview]);
+    expect(isRouteAvailable(canonical)).toBe(true);
+    expect(isRouteAvailable(alias)).toBe(true);
+  });
+
   it('isolates Altamira routes when isAltamiraRegion is true or only Altamira routes exist', () => {
     const apiPedral: RouteSummary = {
       id: 'a17a314a-0000-4000-8000-000000000002',
