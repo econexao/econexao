@@ -3,6 +3,9 @@ import * as ReactNative from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RoutesScreen from '../../../app/(tabs)/(routes)/index';
+import { PREVIEW_ROUTES } from '../../constants/previewRoutes';
+
+const mockPush = jest.fn();
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
@@ -15,7 +18,7 @@ jest.mock('../../hooks/useReducedMotion', () => ({
 jest.mock('expo-router', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     back: jest.fn(),
   }),
 }));
@@ -66,6 +69,8 @@ const mockRouteData = [
   },
 ];
 
+const mockPublishedRoutes = jest.fn(() => [] as typeof PREVIEW_ROUTES);
+
 jest.mock('../../hooks/queries', () => ({
   useRegionsQuery: () => ({
     data: [{ id: 'pindobal', name: 'Pindobal', slug: 'pindobal' }],
@@ -77,7 +82,7 @@ jest.mock('../../hooks/queries', () => ({
     data: {
       pages: [
         {
-          data: mockRouteData,
+          data: [...mockRouteData, ...mockPublishedRoutes()],
           has_more: true,
           page: 1,
         },
@@ -119,8 +124,36 @@ describe('RoutesScreen Responsive Layout (Mobile 375px vs Tablet 768px vs Deskto
   });
 
   afterEach(() => {
+    mockPublishedRoutes.mockReturnValue([]);
     queryClient.clear();
     jest.restoreAllMocks();
+  });
+
+  it('opens a single Aramanaí card and keeps inactive Ponta de Pedras as a preview', async () => {
+    const route = { ...PREVIEW_ROUTES[3], id: '797de3a7-06dc-4c23-abc5-678f62a2a2c1' };
+    mockPublishedRoutes.mockReturnValue([
+      route,
+      route,
+      { ...PREVIEW_ROUTES[1], id: '5a101516-bd8f-4a74-bd57-d8173fe38f5b', status: 'inactive' },
+    ]);
+    let root: renderer.ReactTestRenderer;
+    await act(async () => {
+      root = renderer.create(
+        <QueryClientProvider client={queryClient}>
+          <RoutesScreen />
+        </QueryClientProvider>
+      );
+    });
+    const buttons = root!.root.findAll((node) => node.props.accessibilityLabel?.startsWith('Rota '), { deep: false });
+    const published = buttons.filter((button) => button.props.accessibilityLabel?.startsWith('Rota Praia do Aramanaí'));
+    expect(published).toHaveLength(1);
+    expect(published[0].props.accessibilityRole).toBe('button');
+    published[0].props.onPress();
+    expect(mockPush).toHaveBeenCalledWith(`/route/${route.id}`);
+    const preview = buttons.find((button) => button.props.accessibilityLabel?.startsWith('Rota Ponta de Pedras'));
+    expect(preview?.props.accessibilityLabel).toContain('Em breve');
+    expect(preview?.props.disabled).toBe(true);
+    act(() => root.unmount());
   });
 
   it('renders 1 column full-width card layout for mobile viewports (375px)', async () => {

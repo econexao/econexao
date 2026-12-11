@@ -47,7 +47,7 @@ export const PREVIEW_ROUTES: RouteSummary[] = [
   {
     id: 'preview-route-aramanai',
     slug: 'rota-aramanai',
-    title: 'Aramanai',
+    title: 'Praia do Aramanaí',
     summary: 'Praia de Aramanaí às margens do Rio Tapajós.',
     city: 'Belterra',
     state_code: 'PA',
@@ -60,8 +60,12 @@ export const PREVIEW_ROUTES: RouteSummary[] = [
   },
 ];
 
-const isPraiaDoAmorSlug = (slug?: string | null): boolean =>
-  slug === 'rota-alter-do-chao' || slug === 'rota-praia-do-amor';
+const previewSlugs = new Set(PREVIEW_ROUTES.map((route) => route.slug));
+
+function getPreviewSlug(slug?: string | null) {
+  if (slug === 'rota-praia-do-amor') return 'rota-alter-do-chao';
+  return slug && previewSlugs.has(slug) ? slug : undefined;
+}
 
 export const isPreviewRoute = (route: {
   id?: string | null;
@@ -69,12 +73,7 @@ export const isPreviewRoute = (route: {
   status?: string | null;
 }): boolean => {
   if (route.id?.startsWith('preview-route-')) return true;
-  if (isPraiaDoAmorSlug(route.slug)) return !route.id || route.status !== 'active';
-  return (
-    route.slug === 'rota-ponta-de-pedras' ||
-    route.slug === 'rota-vila-socorro' ||
-    route.slug === 'rota-aramanai'
-  );
+  return Boolean(getPreviewSlug(route.slug)) && (!route.id?.trim() || route.status !== 'active');
 };
 
 export type RouteAvailability = 'available' | 'upcoming' | 'temporarily_unavailable';
@@ -150,19 +149,23 @@ export function mergeRoutesWithPreviews(
     return sortRoutesByGalleryPhotoCount(apiRoutes);
   }
 
-  const availablePraiaDoAmor =
-    apiRoutes.find((r) => r.slug === 'rota-alter-do-chao' && isRouteAvailable(r)) ??
-    apiRoutes.find((r) => r.slug === 'rota-praia-do-amor' && isRouteAvailable(r));
-  const visibleApiRoutes = apiRoutes.filter(
-    (r) => !isPraiaDoAmorSlug(r.slug) || r === availablePraiaDoAmor
-  );
-  const existingSlugs = new Set(visibleApiRoutes.map((r) => r.slug));
-  const missingPreviews = PREVIEW_ROUTES.filter((p) =>
-    isPraiaDoAmorSlug(p.slug) ? !availablePraiaDoAmor : !existingSlugs.has(p.slug)
-  );
-
-  const activeApiRoutes = visibleApiRoutes.filter((r) => !isPreviewRoute(r) && r.status === 'active');
-  const inactiveApiRoutes = visibleApiRoutes.filter((r) => !isPreviewRoute(r) && r.status !== 'active');
+  // Keep one published card per destination, preferring the canonical slug over its alias.
+  const published = new Map<string, number>();
+  apiRoutes.forEach((route, index) => {
+    const slug = getPreviewSlug(route.slug);
+    if (!slug || !isRouteAvailable(route)) return;
+    const previous = published.get(slug);
+    if (previous === undefined || (route.slug === slug && apiRoutes[previous].slug !== slug)) {
+      published.set(slug, index);
+    }
+  });
+  const missingPreviews = PREVIEW_ROUTES.filter((route) => !published.has(route.slug));
+  const visibleApiRoutes = apiRoutes.filter((route, index) => {
+    const slug = getPreviewSlug(route.slug);
+    return slug ? published.get(slug) === index : !isPreviewRoute(route);
+  });
+  const activeApiRoutes = visibleApiRoutes.filter((r) => r.status === 'active');
+  const inactiveApiRoutes = visibleApiRoutes.filter((r) => r.status !== 'active');
 
   const sortedActiveApiRoutes = sortRoutesByGalleryPhotoCount(activeApiRoutes);
   const sortedInactiveApiRoutes = sortRoutesByGalleryPhotoCount(inactiveApiRoutes);
