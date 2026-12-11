@@ -192,12 +192,12 @@ describe('previewRoutes', () => {
     };
 
     const merged = mergeRoutesWithPreviews([apiPindobal, apiPedral, apiRaizes]);
-    // Active routes: Pindobal (4 photos), Raízes (4 photos), Pedral (1 photo)
+    // All three active routes have four photos, so API order breaks the tie.
     // Then Previews (Em breve) at the tail
     expect(merged).toHaveLength(7);
     expect(merged[0].slug).toBe('rota-pindobal');
-    expect(merged[1].slug).toBe('rota-raizes-do-xingu');
-    expect(merged[2].slug).toBe('rota-pedral');
+    expect(merged[1].slug).toBe('rota-pedral');
+    expect(merged[2].slug).toBe('rota-raizes-do-xingu');
     expect(merged[3].slug).toBe('rota-alter-do-chao');
     expect(merged[4].slug).toBe('rota-ponta-de-pedras');
     expect(merged[5].slug).toBe('rota-vila-socorro');
@@ -232,9 +232,8 @@ describe('previewRoutes', () => {
       is_favorite: false,
     };
 
-    const merged = mergeRoutesWithPreviews([apiPedral, apiRaizes], { isAltamiraRegion: true });
-    expect(merged).toHaveLength(2);
-    expect(merged[0].slug).toBe('rota-raizes-do-xingu');
-    expect(merged[1].slug).toBe('rota-pedral');
+    const apiAmbe = { ...apiPedral, id: 'route-ambe', slug: 'rota-ambe', title: 'Ambé Floresta Park' };
+    const merged = mergeRoutesWithPreviews([apiAmbe, apiPedral, apiRaizes], { isAltamiraRegion: true });
+    expect(merged.map(route => route.slug)).toEqual(['rota-pedral', 'rota-raizes-do-xingu', 'rota-ambe']);
   });
 });

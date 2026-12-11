@@ -61,6 +61,40 @@ type GalleryItem = {
   credit?: { author: string; url: string; license?: string };
 };
 
+const pedralStory = {
+  author: 'A Voz do Xingu',
+  url: 'https://avozdoxingu.com.br/balneario-pedral-um-refugio-de-aguas-cristalinas-e-boa-gastronomia-as-margens-do-xingu/',
+};
+
+const pedralGallery: GalleryItem[] = [
+  {
+    key: 'pedral-1',
+    source: pedralCoverImage,
+    alt: 'Seixos dourados sob as águas rasas do Xingu no Balneário Luiz do Pedral',
+  },
+  {
+    key: 'pedral-2',
+    source: require('../../../assets/images/pedral_02.jpg'),
+    alt: 'Faixa de areia do Pedral com guarda-sóis junto às árvores na margem do Xingu',
+    credit: pedralStory,
+  },
+  {
+    key: 'pedral-3',
+    source: require('../../../assets/images/pedral_03.jpg'),
+    alt: 'Banhistas no Xingu junto a uma árvore na margem do Pedral',
+    credit: pedralStory,
+  },
+  {
+    key: 'pedral-4',
+    source: require('../../../assets/images/pedral_04.jpg'),
+    alt: 'Travessa de peixe frito com camarões, folhas e limão no Balneário Luiz do Pedral',
+    credit: {
+      author: 'Balneário Luiz do Pedral / Visit Altamira',
+      url: 'https://www.visitaltamira.com.br/pt/empresa/balneario-luiz-do-pedral',
+    },
+  },
+];
+
 const alterGallery: GalleryItem[] = [
   { key: 'amor-1', source: alterCoverImage, alt: 'Faixa de areia da Ilha do Amor vista de cima' },
   {
@@ -299,7 +333,7 @@ export const getRouteGalleryImages = (route: RouteGallery): GalleryItem[] => {
     }));
     // The API includes the cover itself as the first gallery item.
     if (remote.length === 1 && route.gallery[0].url === route.cover_image_url) {
-      const local = tapajosGallery(route);
+      const local = isPedralRoute(route) ? pedralGallery : tapajosGallery(route);
       if (local) return [...remote, ...local.slice(1)];
     }
     return remote;
@@ -313,15 +347,7 @@ export const getRouteGalleryImages = (route: RouteGallery): GalleryItem[] => {
     }));
   }
 
-  if (isPedralRoute(route)) {
-    return [
-      {
-        key: 'pedral-1',
-        source: pedralCoverImage as ImageSourcePropType,
-        alt: 'Foto do Balneário Luiz do Pedral e Rio Xingu',
-      },
-    ];
-  }
+  if (isPedralRoute(route)) return pedralGallery;
 
   if (isMassanoriRoute(route)) {
     return massanoriGalleryImages.map((source, index) => ({
