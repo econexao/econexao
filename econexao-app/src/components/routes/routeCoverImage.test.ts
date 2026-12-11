@@ -306,6 +306,27 @@ describe('getRouteGalleryImages', () => {
     expect(getRouteGalleryImages({ ...route, slug: 'outra-rota', gallery: [media] })[0].credit).toBeUndefined();
   });
 
+  it('shows the source and the AI notice for a remote Cupiúba frame', () => {
+    const sourceUrl = 'https://www.youtube.com/watch?v=r7wMlWc8h60&t=14s';
+    const editNotice = 'Recriação ilustrativa com IA a partir do quadro aos 14 s.';
+    const [frame] = getRouteGalleryImages({
+      slug: 'rota-balneario-cupiuba',
+      gallery: [{
+        url: 'https://example.test/frame.webp',
+        derivatives: { card: 'https://example.test/card.webp', hero: 'https://example.test/hero.webp' },
+        credit: ['Elzilene Aranha', sourceUrl, editNotice].join('\n'),
+        license_code: 'PROPRIETARY',
+      }],
+    });
+
+    expect(frame).toMatchObject({
+      credit: { author: 'Elzilene Aranha', url: sourceUrl, license: 'Uso autorizado' },
+      editNotice,
+      aiEdited: true,
+      fullSource: { uri: 'https://example.test/hero.webp' },
+    });
+  });
+
   it('uses the explicit license link and avoids a Creative Commons URL for other terms', () => {
     expect(getGalleryLicenseUrl({ author: 'Acervo', license: 'Uso autorizado' })).toBeUndefined();
     expect(getGalleryLicenseUrl({ author: 'Acervo', license: 'Licença institucional SEMTUR', licenseUrl: 'https://example.test/termos' }))

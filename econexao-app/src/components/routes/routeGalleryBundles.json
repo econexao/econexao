@@ -36,5 +36,39 @@
       "source_title": "Praça da Matriz",
       "captured_on": "2017-07-30"
     }
+  ],
+  "rota-praia-do-maracana": [
+    {
+      "bundle_path": "econexao-app/assets/images/maracana/maracana_orla.jpg",
+      "credit": "Prefeitura de Santarém",
+      "alt_text": "Piso, guarda-corpos e postes da passarela do Maracanã",
+      "license_code": "PROPRIETARY",
+      "source_url": "https://santarem.pa.gov.br/noticias/infraestrutura/orla-do-maracana-vai-fortalecer-o-turismo-gerar-emprego-e-dinamizar-a-economia-localc6ceea5b-2522-4d4d-afa3-940e00770cd2",
+      "ai_edit_notice": "Recorte e redimensionamento convencionais.",
+      "ai_edited": false,
+      "source_title": "Passarela ao nível do passeio"
+    },
+    {
+      "bundle_path": "econexao-app/assets/images/maracana/maracana_seca_2023.jpg",
+      "credit": "Judison Godinho de Sousa",
+      "alt_text": "Barco de madeira e arbusto junto ao leito exposto do Tapajós na Praia do Maracanã, durante a seca de outubro de 2023.",
+      "license_code": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Seca_na_Amaz%C3%B4nia_em_Outubro_de_2023.jpg",
+      "ai_edit_notice": "Recorte e redimensionamento convencionais do original, sem geração por IA. Registro histórico de 14 de outubro de 2023.",
+      "ai_edited": false,
+      "captured_on": "2023-10-14"
+    },
+    {
+      "bundle_path": "econexao-app/assets/images/maracana/maracana_charutinho_2019.jpg",
+      "credit": "Giancarlos Gabriel",
+      "alt_text": "Charutinho frito com limão, tomate e cebola em prato de vidro.",
+      "license_code": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Charutinho_frito.jpg",
+      "ai_edit_notice": "Recorte e redimensionamento convencionais do original com a cor preservada. Imagem e miniatura sob CC BY-SA 4.0.",
+      "ai_edited": false,
+      "captured_on": "2019-05-11"
+    }
   ]
 }
