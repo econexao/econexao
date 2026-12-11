@@ -723,7 +723,8 @@ def _scalar_result(value: object) -> MagicMock:
 
 
 @pytest.mark.asyncio
-async def test_repo_publish_guard_route_complete() -> None:
+@pytest.mark.parametrize("trips", [None, 3, 4])
+async def test_repo_publish_guard_route_complete(trips: int | None) -> None:
     db = AsyncMock()
     repo = WorkflowAdminRepository(db)
     route_id = uuid.uuid4()
@@ -765,7 +766,19 @@ async def test_repo_publish_guard_route_complete() -> None:
         ]
     )
 
+    if trips is not None:
+        route.slug = "rota-vila-socorro"
+        db.scalar.return_value = trips
+        db.execute.side_effect = [
+            _scalar_result(None), _scalar_result(route), _scalar_result(4),
+            _scalar_result(0), _scalar_result(media),
+        ]
+
     eligible, status, missing, warnings = await repo.get_publish_guard_status("route", route_id)
+
+    if trips == 3:
+        assert not eligible and any("quatro itinerários" in reason for reason in missing)
+        return
 
     assert (eligible, status, missing, warnings) == (True, "draft", [], [])
 

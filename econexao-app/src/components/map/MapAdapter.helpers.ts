@@ -60,7 +60,8 @@ export const ROUTE_DESTINATION_PIN_COLOR = '#DC2626';
 export const getRouteEndpoints = (
   geometry?: RouteGeometry | null
 ): { start: MapCoordinate | null; destination: MapCoordinate | null } => {
-  const coordinates = getGeometryCoordinates(geometry);
+  const { lines } = getRouteDrawing(geometry);
+  const coordinates = lines[0] ?? [];
   if (coordinates.length === 0) {
     return { start: null, destination: null };
   }
@@ -69,7 +70,7 @@ export const getRouteEndpoints = (
   }
   return {
     start: coordinates[0],
-    destination: coordinates[coordinates.length - 1],
+    destination: lines[lines.length - 1].at(-1) ?? null,
   };
 };
 
@@ -261,15 +262,40 @@ export const getItemCoordinate = (item: FlexiblePinItem): MapCoordinate | null =
 };
 
 export const getGeometryCoordinates = (
-  geometry?: RouteGeometry | null
+  geometry?: Pick<RouteGeometry, 'geojson'> | null
 ): MapCoordinate[] => {
   const coordinates = (geometry?.geojson as { coordinates?: [number, number][] } | null | undefined)?.coordinates;
   if (!Array.isArray(coordinates)) return [];
 
-  return coordinates.flatMap(([longitude, latitude]) =>
-    isFiniteCoordinate(latitude, longitude) ? [{ latitude, longitude }] : []
-  );
+  return coordinates.flatMap((point) => {
+    if (!Array.isArray(point)) return [];
+    const [longitude, latitude] = point;
+    return isFiniteCoordinate(latitude, longitude) ? [{ latitude, longitude }] : [];
+  });
 };
+
+/** A ferry is a transfer between road endpoints, never a line across the water. */
+export function getRouteDrawing(geometry?: RouteGeometry | null): {
+  lines: MapCoordinate[][];
+  ramps: { label: string; coordinate: MapCoordinate }[];
+} {
+  const segments = geometry?.segments;
+  if (!segments?.length) return { lines: [getGeometryCoordinates(geometry)], ramps: [] };
+  const [first, ferry, last] = segments;
+  if (segments.length !== 3 || first.mode !== 'road' || ferry.mode !== 'ferry' || last.mode !== 'road') {
+    return { lines: [], ramps: [] };
+  }
+  const approach = getGeometryCoordinates(first);
+  const onward = getGeometryCoordinates(last);
+  if (approach.length < 2 || onward.length < 2) return { lines: [], ramps: [] };
+  return {
+    lines: [approach, onward],
+    ramps: [
+      { label: `Embarque na balsa em ${ferry.start_name}`, coordinate: approach[approach.length - 1] },
+      { label: `Desembarque da balsa em ${ferry.end_name}`, coordinate: onward[0] },
+    ],
+  };
+}
 
 export const getBoundsCoordinates = (bounds?: MapBounds | null): MapCoordinate[] => {
   if (

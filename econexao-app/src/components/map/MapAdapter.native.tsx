@@ -14,7 +14,7 @@ import {
   USER_LOCATION_PIN_COLOR,
   filterPinsByDensity,
   getFitCoordinates,
-  getGeometryCoordinates,
+  getRouteDrawing,
   getInitialRegion,
   getItemAccessibilityLabel,
   getItemCategoryLabel,
@@ -66,7 +66,8 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
   }, [locateRequestId]);
   const [zoomLevel, setZoomLevel] = useState(12);
   const items = pins ?? actors ?? [];
-  const routeCoordinates = useMemo(() => getGeometryCoordinates(geometry), [geometry]);
+  const { lines, ramps } = useMemo(() => getRouteDrawing(geometry), [geometry]);
+  const hasPath = lines.some((line) => line.length >= 2);
   const fitCoordinates = useMemo(
     () => getFitCoordinates(bounds, geometry, items),
     [bounds, geometry, items]
@@ -166,16 +167,27 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
         accessibilityLabel="Mapa interativo da rota, com percurso e pontos selecionáveis"
         accessibilityHint="Use os controles de zoom e recentralização ou selecione um ponto da rota"
       >
-        {routeCoordinates.length >= 2 && (
+        {lines.map((line, index) => line.length >= 2 && (
           <Polyline
-            coordinates={routeCoordinates as LatLng[]}
+            key={index}
+            coordinates={line}
             strokeColor={theme.colors.brandForest}
             strokeWidth={5}
           />
-        )}
+        ))}
+        {ramps.map(({ label, coordinate }) => (
+          <Marker
+            key={label}
+            coordinate={coordinate}
+            title={label}
+            accessibilityLabel={label}
+            zIndex={900}
+            pinColor="#075985"
+          />
+        ))}
 
         {/* Marcador de Início da Rota (Origem) */}
-        {routeEndpoints.start && routeCoordinates.length >= 2 && (
+        {routeEndpoints.start && hasPath && (
           <Marker
             key="route-start-pin"
             coordinate={routeEndpoints.start}
@@ -199,7 +211,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
         )}
 
         {/* Marcador de Destino Especial da Rota (Fim) */}
-        {routeEndpoints.destination && routeCoordinates.length >= 2 && (
+        {routeEndpoints.destination && hasPath && (
           <Marker
             key="route-destination-pin"
             coordinate={routeEndpoints.destination}

@@ -3280,6 +3280,8 @@ export interface components {
             provider: string;
             /** Encoded Polyline */
             encoded_polyline?: string | null;
+            /** Segments */
+            segments?: components["schemas"]["RouteSegmentSchema"][];
             /** Geojson */
             geojson?: {
                 [key: string]: unknown;
@@ -3288,6 +3290,35 @@ export interface components {
             distance_m?: number | null;
             /** Duration S */
             duration_s?: number | null;
+        };
+        /** RouteSegmentSchema */
+        RouteSegmentSchema: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "road" | "ferry";
+            /** Start Name */
+            start_name: string;
+            /** End Name */
+            end_name: string;
+            /**
+             * Geojson
+             * @default null
+             */
+            geojson: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Distance M
+             * @default null
+             */
+            distance_m: number | null;
+            /**
+             * Duration S
+             * @default null
+             */
+            duration_s: number | null;
         };
         /** RouteListEnvelope */
         RouteListEnvelope: {

@@ -1,4 +1,5 @@
 import type { MapPin, RouteGeometry } from '../../api/types';
+import { segmentedGeometry } from './segmentedRoute.fixture';
 import {
   ROUTE_DESTINATION_PIN_COLOR,
   ROUTE_START_PIN_COLOR,
@@ -17,6 +18,7 @@ import {
   getItemPinIcon,
   getRouteDestinationPinAccessibilityLabel,
   getRouteEndpoints,
+  getRouteDrawing,
   getRouteStartPinAccessibilityLabel,
   getSelectionPinAccessibilityLabel,
   getUserLocationAccessibilityLabel,
@@ -52,6 +54,21 @@ const geometry: RouteGeometry = {
 };
 
 describe('MapAdapter shared geospatial helpers', () => {
+  it('keeps two road lines separate and marks the ferry ramps and actual endpoints', () => {
+    const { lines, ramps } = getRouteDrawing(segmentedGeometry);
+    expect(lines).toEqual([
+      [{ latitude: -2.64, longitude: -54.99 }, { latitude: -2.63, longitude: -54.95 }],
+      [{ latitude: -2.61, longitude: -54.9 }, { latitude: -2.6, longitude: -54.89 }],
+    ]);
+    expect(ramps).toEqual([
+      { label: 'Embarque na balsa em Rampa A', coordinate: lines[0][1] },
+      { label: 'Desembarque da balsa em Rampa B', coordinate: lines[1][0] },
+    ]);
+    expect(getRouteEndpoints(segmentedGeometry)).toEqual({ start: lines[0][0], destination: lines[1][1] });
+    expect(getRouteDrawing({ ...geometry, segments: segmentedGeometry.segments?.slice(0, 2) }).lines).toEqual([]);
+    expect(getRouteDrawing(geometry)).toEqual({ lines: [getGeometryCoordinates(geometry)], ramps: [] });
+  });
+
   it('converts API pins and GeoJSON [longitude, latitude] safely', () => {
     expect(getItemCoordinate(pin)).toEqual({ latitude: -2.63, longitude: -54.94 });
     expect(getGeometryCoordinates(geometry)).toEqual([

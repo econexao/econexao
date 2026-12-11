@@ -7,6 +7,7 @@ import { theme } from '../../theme/theme';
 import { makeAccessibleButton } from '../../utils/accessibility';
 import { ErrorStateView, LoadingView } from '../common/UIStateViews';
 import { MapAdapter } from '../map/MapAdapter';
+import { RouteSegmentLegend } from '../map/RouteSegmentLegend';
 import type { RouteGeometry, MapBounds, MapPin, MapLegendItem } from '../../api/types';
 
 interface RouteMapPreviewProps {
@@ -61,6 +62,7 @@ export const RouteMapPreview: React.FC<RouteMapPreviewProps> = ({
         </TouchableOpacity>
       </View>
 
+      {!mapQuery.isError && !mapQuery.isPending && <RouteSegmentLegend geometry={effectiveGeometry} />}
       {isVisible && (
         <View style={styles.mapCard}>
           {mapQuery.isPending && !isCustomLocation ? (

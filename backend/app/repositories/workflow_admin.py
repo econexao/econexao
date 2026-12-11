@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from email.utils import parseaddr
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.editorial_policy import requires_separate_publisher
@@ -155,7 +155,25 @@ class WorkflowAdminRepository:
                 )
             )
             geometry_count = (await self.db.execute(stmt_geometries)).scalar_one() or 0
-            if geometry_count == 0:
+            if route.slug == "rota-vila-socorro":
+                # A legacy line cannot stand in for either road leg or the transfer.
+                complete = await self.db.scalar(text("""
+                    SELECT count(*) FROM app_private.route_origins o
+                    JOIN app_private.route_itinerary_segments a
+                      ON a.route_origin_id = o.id AND a.position = 1
+                    JOIN app_private.route_itinerary_segments b
+                      ON b.route_origin_id = o.id AND b.position = 2
+                    JOIN app_private.route_itinerary_segments c
+                      ON c.route_origin_id = o.id AND c.position = 3
+                    WHERE o.route_id = :route_id AND a.end_name = b.start_name
+                      AND b.end_name = c.start_name
+                      AND o.code IN ('porto','aeroporto','rodoviaria','parque_da_cidade')
+                """), {"route_id": resource_id})
+                if origin_count != 4 or complete != 4 or geometry_count:
+                    missing.append(
+                        "Vila Socorro exige quatro itinerários de estrada, balsa e estrada."
+                    )
+            elif geometry_count == 0:
                 missing.append("A rota deve possuir geometria LineString válida em SRID 4326.")
 
             if not route.summary or not route.summary.strip():

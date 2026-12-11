@@ -7725,6 +7725,11 @@ components:
           - type: string
           - type: 'null'
           title: Encoded Polyline
+        segments:
+          items:
+            $ref: '#/components/schemas/RouteSegmentSchema'
+          title: Segments
+          type: array
         geojson:
           anyOf:
           - additionalProperties: true
@@ -7747,6 +7752,47 @@ components:
       - provider
       - route_origin_id
       title: RouteGeometrySchema
+    RouteSegmentSchema:
+      properties:
+        mode:
+          enum:
+          - road
+          - ferry
+          title: Mode
+          type: string
+        start_name:
+          title: Start Name
+          type: string
+        end_name:
+          title: End Name
+          type: string
+        geojson:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          default: null
+          title: Geojson
+        distance_m:
+          anyOf:
+          - minimum: 0
+            type: integer
+          - type: 'null'
+          default: null
+          title: Distance M
+        duration_s:
+          anyOf:
+          - minimum: 0
+            type: integer
+          - type: 'null'
+          default: null
+          title: Duration S
+      required:
+      - mode
+      - start_name
+      - end_name
+      title: RouteSegmentSchema
+      type: object
     RouteListEnvelope:
       properties:
         data:

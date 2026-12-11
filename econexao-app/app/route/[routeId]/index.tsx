@@ -62,7 +62,6 @@ export default function RouteDetailScreen() {
   const theme = useAppTheme();
   const { isMobile, isTablet, isDesktop } = useResponsiveLayout();
   const { state: appState } = useAppContext();
-  const isDynamicRoutingEnabled = Boolean(appState?.featureFlags?.dynamicRouting);
   let queryClient: ReturnType<typeof useQueryClient> | undefined;
   try {
     queryClient = useQueryClient();
@@ -83,11 +82,14 @@ export default function RouteDetailScreen() {
   const [isTripSuccess, setIsTripSuccess] = useState(false);
   const detail = useRouteDetailQuery(routeId);
   const publicSlug = slug ?? detail.data?.slug;
+  const isDynamicRoutingEnabled = Boolean(appState?.featureFlags?.dynamicRouting && publicSlug)
+    && publicSlug !== 'rota-vila-socorro' && detail.data?.slug !== 'rota-vila-socorro';
   useCanonicalRouteUrl(routeId, publicSlug);
   useRouteUsage('route_detail_opened', routeId, !detail.isPending && !detail.isError && detail.data?.id === routeId);
 
   const [originId, setOriginId] = useState<string | undefined>(initialOriginId);
-  const [previewData, setPreviewData] = useState<RoutePreviewData | null>(null);
+  const [cachedPreview, setPreviewData] = useState<RoutePreviewData | null>(null);
+  const previewData = isDynamicRoutingEnabled ? cachedPreview : null;
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const lastValidOriginIdRef = React.useRef<string | undefined>(initialOriginId);
 
