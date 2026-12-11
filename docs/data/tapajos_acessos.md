@@ -105,3 +105,14 @@ e o recorte de 1 km. Os totais por origem se sobrepõem.
 A saída de Belterra não tem candidato dentro do limiar. Preservar o estado
 vazio nessa origem sem reutilizar resultados de Santarém. Os marcadores de
 serviços essenciais da cidade têm escopo separado. [Operação](tapajos_loader.md).
+
+## Verificação pós-carga de 11/12/2026
+
+O carregador ativou as duas rotas com as respectivas capas. A reexecução
+com os mesmos hashes retornou `changed=false` para ambas. A consulta PostGIS
+independente encontrou zero divergências de origem e zero locais fora de
+Pindobal. A API devolveu as nove variantes, com distância e ID de origem
+coerentes entre ficha, geometria e mapa. Os totais de catálogo coincidiram
+com a tabela acima. Incluindo serviços da cidade, o mapa retornou 160, 38,
+69 e 97 pontos em Ponta de Pedras, e 57, 60, 51, 77 e 33 em Aramanaí,
+na ordem das origens da tabela.

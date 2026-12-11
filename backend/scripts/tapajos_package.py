@@ -12,7 +12,7 @@ from typing import Any
 from app.services.media_processor import MediaProcessor, ProcessedImage
 
 DATA = Path(__file__).resolve().parents[2] / "docs" / "data"
-DESTINATIONS = {"ponta_de_pedras": "Santarém", "aramanai": "Belterra"}
+DESTINATIONS = {"ponta_de_pedras": "Santarém", "aramanai": "Belterra", "vila_socorro": "Santarém"}
 DEPARTURES = {
     "porto": [-54.701835, -2.428482],
     "aeroporto": [-54.785830, -2.424780],
@@ -52,10 +52,18 @@ class Package:
 
     @property
     def snapshots(self) -> list[dict[str, Any]]:
+        if self.multimodal:
+            return list(self.osrm["approaches"])
         return list(self.osrm.get("snapshots", []))
 
+    @property
+    def multimodal(self) -> bool:
+        return bool(self.route["slug"] == "rota-vila-socorro")
 
-def validate_lines(package: dict[str, Any], slug: str) -> None:
+
+def validate_lines(
+    package: dict[str, Any], slug: str, *, departures: dict[str, list[float]] | None = None
+) -> None:
     engine, source = package["engine"], package["map_data"]
     require(
         package["route_slug"] == slug
@@ -68,7 +76,8 @@ def validate_lines(package: dict[str, Any], slug: str) -> None:
         and datetime.fromisoformat(source["source_timestamp"]).tzinfo is not None,
         "Procedência do roteiro inválida.",
     )
-    codes = list(DEPARTURES)[: 5 if slug == "rota-aramanai" else 4]
+    starts = departures or DEPARTURES
+    codes = list(starts)[: 5 if slug == "rota-aramanai" else 4]
     rows = package["snapshots"]
     require([row["code"] for row in rows] == codes, "Origens incompletas ou fora de ordem.")
     dest = package["destination"]
@@ -91,7 +100,7 @@ def validate_lines(package: dict[str, Any], slug: str) -> None:
             row["bounds"]
             == {"min_lon": min(xs), "max_lon": max(xs), "min_lat": min(ys), "max_lat": max(ys)}
             and row["modes"] == ["driving"]
-            and row["requested"] == [DEPARTURES[row["code"]], requested_end]
+            and row["requested"] == [starts[row["code"]], requested_end]
             and row["name"].strip()
             and all(
                 math.isfinite(row[k]) and round(row[k]) > 0 for k in ("distance_m", "duration_s")
@@ -124,16 +133,21 @@ def prepare(destination: str) -> Package:
     require(len(route.get("road_access") or "") <= 100, "Acesso excede o limite do banco.")
     if alert := route.get("alert"):
         require(all(alert[k].strip() for k in ("title", "message", "source")), "Aviso incompleto.")
-    path = base.with_name(base.name + "_osrm.json")
+    multi = destination == "vila_socorro"
+    path = base.with_name(base.name + ("_trechos.json" if multi else "_osrm.json"))
     osrm = json.loads(path.read_bytes()) if path.exists() else {}
-    if osrm:
+    if multi:
+        from scripts.tapajos_vila_socorro import validate_trip
+
+        validate_trip(route, osrm)
+    elif osrm:
         validate_lines(osrm, slug)
         require(
             route["origin_codes"] == [s["code"] for s in osrm["snapshots"]]
             and route["destination"] == osrm["destination"],
             "Ficha e pacote de geometrias divergentes.",
         )
-    if osrm.get("status") != "approved":
+    if not multi and osrm.get("status") != "approved":
         blockers.append("geometrias ausentes ou provisórias")
     ids = route.get("reviewed_actor_ids") or []
     reviewed = frozenset(str(uuid.UUID(actor)) for actor in ids)

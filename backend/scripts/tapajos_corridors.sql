@@ -1,9 +1,11 @@
 -- Use the same simplification as the public fixed map before measuring geography.
 WITH lines AS MATERIALIZED (
-    SELECT code, extensions.ST_SimplifyPreserveTopology(
+    SELECT code, (CASE WHEN geometry->>'type' = 'MultiLineString' THEN
+        extensions.ST_SetSRID(extensions.ST_GeomFromGeoJSON(geometry::text), 4326)
+    ELSE extensions.ST_SimplifyPreserveTopology(
         extensions.ST_SetSRID(extensions.ST_GeomFromGeoJSON(geometry::text), 4326),
         0.0001
-    )::extensions.geography AS line
+    ) END)::extensions.geography AS line
     FROM jsonb_to_recordset(CAST(:snapshots AS jsonb)) AS s(code text, geometry jsonb)
 ), regional AS MATERIALIZED (
     SELECT a.id, a.location, a.updated_at, e.version, e.status, t.slug AS type_slug,

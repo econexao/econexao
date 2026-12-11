@@ -37,6 +37,7 @@ from app.models.domain import (
     RouteOrigin,
 )
 from scripts.tapajos_package import DESTINATIONS, Package, digest, prepare, require
+from scripts.tapajos_vila_socorro import insert_trip, road_lines
 
 CORRIDORS = Path(__file__).with_name("tapajos_corridors.sql").read_text(encoding="utf8")
 
@@ -145,6 +146,8 @@ async def _state(db: AsyncSession, route_id: uuid.UUID, *, lock: bool) -> str:
             OR (resource_type = 'media' AND resource_id IN (
                 SELECT id FROM app_private.media_assets WHERE owner_id = :id))""",
     }
+    if route_id == uuid.uuid5(uuid.NAMESPACE_URL, "https://econexao.app/rota/vila-socorro"):
+        filters["route_itinerary_segments"] = filters["route_geometries"]
     state = {}
     for table, where in filters.items():
         sql = f"SELECT to_jsonb(t) FROM app_private.{table} t WHERE {where} ORDER BY t.id"
@@ -228,7 +231,9 @@ async def _insert(
     for position, row in enumerate(package.snapshots, 1):
         points = row["geometry"]["coordinates"]
         origin_id = uuid.uuid5(package.id, row["code"])
-        metrics = {k: round(row[k]) for k in ("distance_m", "duration_s")}
+        metrics = (
+            {} if package.multimodal else {k: round(row[k]) for k in ("distance_m", "duration_s")}
+        )
         db.add(
             RouteOrigin(
                 id=origin_id,
@@ -241,6 +246,9 @@ async def _insert(
             )
         )
         await db.flush()
+        if package.multimodal:
+            await insert_trip(db, package, row["code"], origin_id)
+            continue
         line = ",".join(f"{x} {y}" for x, y in points)
         db.add(
             RouteGeometry(
@@ -270,7 +278,7 @@ async def _insert(
                 route_id=route.id,
                 title=alert["title"],
                 message=alert["message"],
-                source=alert["source"],
+                source="Prefeitura de Santarém" if package.multimodal else alert["source"],
                 severity="info",
                 is_active=True,
             )
@@ -327,16 +335,24 @@ async def _inspect(
             route,
         )
     require(not initial and not archived, "Recibo sem rota.")
-    require(not await _state(db, package.id, lock=lock), "Dados órfãos ou edição preexistente.")
+    migration_missing = package.multimodal and not await db.scalar(
+        text("SELECT to_regclass('app_private.route_itinerary_segments') IS NOT NULL")
+    )
+    if not migration_missing:
+        require(not await _state(db, package.id, lock=lock), "Dados órfãos ou edição preexistente.")
     require(await db.get(MediaAsset, uuid.uuid5(package.id, "cover")) is None, "Mídia existente.")
     rows = await db.execute(
         text(CORRIDORS),
         {
-            "snapshots": json.dumps(package.snapshots),
+            "snapshots": json.dumps(
+                road_lines(package.osrm) if package.multimodal else package.snapshots
+            ),
             "region_id": region_id,
         },
     )
     report, links = forecast(package, (dict(r) for r in rows.mappings()), review_ids=review_ids)
+    if migration_missing:
+        report["blockers"].append("migration de itinerários ausente")
     report["status"] = "blocked" if report["blockers"] else "ready"
     if not report["blockers"]:
         if not package.image:

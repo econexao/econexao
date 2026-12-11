@@ -34,7 +34,7 @@ try {
     CREATE TABLE routes(id int, slug text, region_id int, deleted_at timestamptz, status text);
     CREATE TABLE route_actors(route_id int, actor_id int, archived_at timestamptz,
                               origin_flags jsonb DEFAULT '{"porto":true}');
-    CREATE TABLE route_origins(route_id int, code text);
+    CREATE TABLE route_origins(route_id int, code text, id uuid PRIMARY KEY DEFAULT gen_random_uuid());
     INSERT INTO route_origins VALUES (1,'porto');
     CREATE TABLE reconciliation_candidates(actor_id_a int, actor_id_b int, status text);
     INSERT INTO reconciliation_candidates VALUES (1000,1001,'pending');
@@ -70,7 +70,47 @@ try {
       snapshots.map(r => r.code).sort());
     assert.deepEqual(await simulate(snapshots), actual);
   }
-  console.log('PASS 999/1000/1001 m, missing coordinates, region, scope, archive, editorial state and 9 real lines');
+  const [migration, source, vila, guard] = await Promise.all([
+    read('../../supabase/migrations/20261211114110_route_itinerary_segments.sql'),
+    read('./tapajos_vila_socorro.py'),
+    read('../../docs/data/tapajos_vila_socorro_trechos.json').then(JSON.parse),
+    read('../app/repositories/workflow_admin.py'),
+  ]);
+  await db.exec('CREATE ROLE anon; CREATE ROLE authenticated;');
+  await db.exec(migration);
+  const insert = source.split('INSERT_LEG = text("""')[1].split('"""')[0]
+    .replace(/(?<!:):[a-z_]+/g, (() => { let i = 0; return () => '$' + ++i; })());
+  const complete = guard.split('complete = await self.db.scalar(text("""')[1].split('"""')[0]
+    .replaceAll(':route_id', '$1');
+  const lines = [];
+  for (const approach of vila.approaches) {
+    const { rows: [{ id }] } = await db.query(
+      'INSERT INTO route_origins(route_id,code) VALUES(2,$1) RETURNING id', [approach.code]);
+    const names = [approach.name, 'Terminal na Prainha', 'Porto do Aninduba', 'Vila Socorro'];
+    for (const [i, leg] of [approach, null, vila.onward].entries()) {
+      await db.query(insert, [
+        id, i + 1, leg ? 'road' : 'ferry', names[i], names[i + 1],
+        leg ? JSON.stringify(leg.geometry) : null, leg ? Math.round(leg.distance_m) : null,
+        leg ? Math.round(leg.duration_s) : null, 'fixture', vila.map_data.source_timestamp,
+      ]);
+    }
+    lines.push({ code: approach.code, geometry: { type:'MultiLineString',
+      coordinates: [approach.geometry.coordinates, vila.onward.geometry.coordinates] } });
+  }
+  assert.equal(Number((await db.query(complete, [2])).rows[0].count), 4);
+  const legs = (await db.query('SELECT mode, geometry IS NULL AS absent FROM route_itinerary_segments')).rows;
+  assert.equal(legs.length, 12);
+  assert.equal(legs.filter(r => r.mode === 'ferry' && r.absent).length, 4);
+  await db.exec(`UPDATE actors SET location='POINT(-54.80 -2.30)'::geography WHERE id=999;`);
+  assert.equal((await simulate(lines)).find(r => r.id === 999).code, null);
+  const [x,y] = vila.onward.geometry.coordinates[1];
+  await db.query('UPDATE actors SET location=ST_Point($1,$2,4326)::geography WHERE id=999',[x,y]);
+  const onward = (await simulate(lines)).filter(r => r.id === 999);
+  assert.equal(onward.length, 4);
+  assert.ok(onward.every(r => r.distance === 0));
+  await db.exec("UPDATE route_itinerary_segments SET start_name='wrong' WHERE position=2");
+  assert.equal(Number((await db.query(complete, [2])).rows[0].count), 0);
+  console.log('PASS 999/1000/1001 m, region, archive, 9 roads, 12 Vila segments, guard and ferry gap');
 } finally {
   await db.close();
 }

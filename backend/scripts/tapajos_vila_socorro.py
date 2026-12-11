@@ -1,25 +1,19 @@
-"""Assemble disconnected road legs and simulate the Vila Socorro catalog, read only."""
+"""Validate and persist the three separate legs of each Vila Socorro itinerary."""
 
 import argparse
 import asyncio
 import json
 import sys
+import uuid
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from dotenv import dotenv_values
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.pool import NullPool
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ingestion.staging_promotion_runner import (
-    normalize_database_url,
-    validate_environment_config,
-)
 from app.schemas.envelopes import RouteSegmentSchema
-from app.services.media_processor import MediaProcessor
-from scripts.tapajos_package import DATA, DEPARTURES, digest, require
-from scripts.tapajos_staging import CORRIDORS
+from scripts.tapajos_package import DEPARTURES, Package, digest, prepare, require, validate_lines
 
 
 def itineraries(data: dict[str, Any]) -> dict[str, list[RouteSegmentSchema]]:
@@ -55,26 +49,52 @@ def itineraries(data: dict[str, Any]) -> dict[str, list[RouteSegmentSchema]]:
     }
 
 
-async def inspect(env_file: Path | None) -> dict[str, Any]:
-    legs = itineraries(json.loads((DATA / "tapajos_vila_socorro_trechos.json").read_bytes()))
-    cover = DATA.parents[1] / "econexao-app/assets/images/vila-socorro-1.png"
-    image = MediaProcessor().process(cover.read_bytes())
+def validate_trip(route: dict[str, Any], data: dict[str, Any]) -> None:
+    # The archived file describes the road legs only. Passenger transfer is a separate
+    # editorial decision. Do not unlock a different graph or a supplied ferry line implicitly.
     require(
-        image.source_checksum_sha256
-        == "283faf8041fe8feec5e4ffd36053f15fe54317c38e79524001bbae229889cd30",
-        "Capa divergente.",
+        data["status"] == "blocked_disconnected_road_legs_only"
+        and data["task"] == route["task"] == "ECO-2623"
+        and route["origin_codes"] == list(DEPARTURES)[:4]
+        and data["terminal"]["osm_node"] == 6662228156
+        and data["aninduba"]["osm_node"] == 9039094273
+        and data["village"]["osm_node"] == route["destination"]["osm_node"] == 3312655980
+        and route["alert"]["source"] in route["sources"]
+        and route["alert"]["source"].startswith("https://santarem.pa.gov.br/")
+        and "passageiro" in route["alert"]["message"].lower()
+        and "troque de transporte" in route["alert"]["message"].lower()
+        and "aninduba" in route["alert"]["message"].lower()
+        and date.fromisoformat(route["editorial_review"]["date"]) >= date(2026, 12, 11),
+        "Ficha ou referência da transferência inválida.",
     )
-    report: dict[str, Any] = {
-        "status": "draft",
-        "origins": list(legs),
-        "derivatives": sorted(image.derivatives),
-        "blockers": ["transferência fluvial", "revisão do catálogo"],
-    }
-    if not env_file:
-        return report
-    env = {k: v for k, v in dotenv_values(env_file, interpolate=False).items() if v is not None}
-    validate_environment_config(env)
-    lines = [
+    for key in ("latitude", "longitude"):
+        require(data["village"][key] == route["destination"][key], "Destino divergente.")
+    validate_lines(
+        {
+            **data,
+            "route_slug": route["slug"],
+            "snapshots": data["approaches"],
+            "destination": data["terminal"],
+        },
+        route["slug"],
+    )
+    onward = data["onward"]
+    require(onward["code"] == "aninduba", "Reembarque incorreto.")
+    validate_lines(
+        {
+            **data,
+            "route_slug": route["slug"],
+            "snapshots": [onward],
+            "destination": data["village"],
+        },
+        route["slug"],
+        departures={"aninduba": [data["aninduba"]["longitude"], data["aninduba"]["latitude"]]},
+    )
+    itineraries(data)
+
+
+def road_lines(data: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
         {
             "code": code,
             "geometry": {
@@ -84,33 +104,61 @@ async def inspect(env_file: Path | None) -> dict[str, Any]:
                 ],
             },
         }
-        for code, trip in legs.items()
+        for code, trip in itineraries(data).items()
     ]
-    db = create_async_engine(
-        normalize_database_url(env["DATABASE_URL"]), hide_parameters=True, poolclass=NullPool
-    )
-    try:
-        async with db.begin() as conn:
-            await conn.execute(text("SET TRANSACTION READ ONLY"))
-            region = (
-                await conn.execute(
-                    text(
-                        "SELECT id FROM app_private.regions "
-                        "WHERE slug='santarem-belterra' AND is_active"
-                    )
-                )
-            ).scalar_one()
-            rows = await conn.execute(
-                text(CORRIDORS), {"snapshots": json.dumps(lines), "region_id": region}
-            )
-            groups: dict[str, set[Any]] = {code: set() for code in legs}
-            for row in rows.mappings():
-                if row["code"] and row["in_scope"]:
-                    groups[row["code"]].add(row["id"])
-            report["eligible"] = len(set().union(*groups.values()))
-            report["per_origin"] = {k: len(v) for k, v in groups.items()}
-    finally:
-        await db.dispose()
+
+
+INSERT_LEG = text("""
+    INSERT INTO app_private.route_itinerary_segments
+        (route_origin_id, position, mode, start_name, end_name, geometry,
+         distance_m, duration_s, source_reference, source_collected_at)
+    VALUES (:origin, :position, :mode, :start_name, :end_name,
+            extensions.ST_SetSRID(extensions.ST_GeomFromGeoJSON(CAST(:line AS text)),4326)
+              ::extensions.geography,
+            :distance_m, :duration_s, :reference, :collected)
+""")
+
+
+async def insert_trip(db: AsyncSession, package: Package, code: str, origin_id: uuid.UUID) -> None:
+    legs = itineraries(package.osrm)[code]
+    source = package.osrm["map_data"]
+    for position, leg in enumerate(legs, 1):
+        crossing = leg.mode == "ferry"
+        await db.execute(
+            INSERT_LEG,
+            {
+                "origin": origin_id,
+                "position": position,
+                "mode": leg.mode,
+                "start_name": leg.start_name,
+                "end_name": leg.end_name,
+                "line": json.dumps(leg.geojson) if leg.geojson else None,
+                "distance_m": leg.distance_m,
+                "duration_s": leg.duration_s,
+                "reference": package.route["alert"]["source"]
+                if crossing
+                else source["download_url"],
+                "collected": datetime.now(UTC)
+                if crossing
+                else datetime.fromisoformat(source["source_timestamp"]),
+            },
+        )
+
+
+async def inspect(env_file: Path | None) -> dict[str, Any]:
+    package = prepare("vila_socorro")
+    report: dict[str, Any] = {
+        "status": "draft" if package.blockers else "ready",
+        "origins": list(itineraries(package.osrm)),
+        "derivatives": sorted(package.image.derivatives) if package.image else [],
+        "segments_per_origin": 3,
+        "blockers": package.blockers,
+    }
+    if env_file:
+        from scripts.tapajos_staging import run
+
+        remote = await run("vila_socorro", env_file)
+        report.update({k: v for k, v in remote.items() if k != "origins"})
     return report
 
 
