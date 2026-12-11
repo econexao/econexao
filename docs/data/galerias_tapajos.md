@@ -16,6 +16,6 @@ Para Vila Socorro, as matérias da Prefeitura identificam as fontes. O responsá
 ## Conferência
 
 - [x] Quatro imagens por rota, com capa original primeiro e três referências independentes.
-- [x] A galeria remota preenchida continua prioritária. Os dois slugs de Praia do Amor usam a mesma sequência.
+- [x] Quando a API envia apenas a própria capa, ela abre a sequência com as três imagens locais. Outras galerias remotas continuam prioritárias. Os dois slugs de Praia do Amor usam a mesma sequência.
 - [x] Exportação Web local e verificação de tipos.
 - [x] Navegação local em celular e desktop com dados simulados.
