@@ -3,6 +3,10 @@ import * as ReactNative from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import HomeScreen from '../../../app/(tabs)/(explore)/index';
+import { PREVIEW_ROUTES } from '../../constants/previewRoutes';
+
+const mockPush = jest.fn();
+const mockFeaturedRoutes = jest.fn(() => [] as typeof PREVIEW_ROUTES);
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
@@ -14,7 +18,7 @@ jest.mock('../../hooks/useReducedMotion', () => ({
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     back: jest.fn(),
   }),
 }));
@@ -43,8 +47,8 @@ jest.mock('../../hooks/queries', () => ({
     isPending: false,
     isError: false,
   }),
-  useRoutesQuery: () => ({
-    data: { data: [] },
+  useRoutesQuery: (_region: string, options: { saved?: boolean }) => ({
+    data: { data: options.saved ? [] : mockFeaturedRoutes() },
     isSuccess: true,
     isPending: false,
     isError: false,
@@ -72,8 +76,32 @@ describe('HomeScreen Responsive Layout (Mobile 375px vs Desktop 1280px)', () => 
   });
 
   afterEach(() => {
+    mockFeaturedRoutes.mockReturnValue([]);
     queryClient.clear();
     jest.restoreAllMocks();
+  });
+
+  it('opens published Ponta de Pedras from highlights and keeps Vila Socorro disabled', async () => {
+    const route = { ...PREVIEW_ROUTES[1], id: '797de3a7-06dc-4c23-abc5-678f62a2a2c1' };
+    mockFeaturedRoutes.mockReturnValue([route]);
+    let root: renderer.ReactTestRenderer;
+    await act(async () => {
+      root = renderer.create(
+        <QueryClientProvider client={queryClient}>
+          <HomeScreen />
+        </QueryClientProvider>
+      );
+    });
+    const buttons = root!.root.findAll((node) => node.props.accessibilityLabel?.startsWith('Rota '), { deep: false });
+    const published = buttons.filter((button) => button.props.accessibilityLabel?.startsWith('Rota Ponta de Pedras'));
+    expect(published).toHaveLength(1);
+    expect(published[0].props.accessibilityRole).toBe('button');
+    published[0].props.onPress();
+    expect(mockPush).toHaveBeenCalledWith(`/route/${route.id}`);
+    const preview = buttons.find((button) => button.props.accessibilityLabel?.startsWith('Rota Vila Socorro'));
+    expect(preview?.props.accessibilityLabel).toContain('Em breve');
+    expect(preview?.props.disabled).toBe(true);
+    act(() => root.unmount());
   });
 
   it('renders mobile layout at 375px viewport with full-width elements and vertical hero controls', async () => {

@@ -16,7 +16,7 @@ describe('previewRoutes', () => {
     expect(PREVIEW_ROUTES[1].city).toBe('Santarém');
     expect(PREVIEW_ROUTES[2].title).toBe('Vila Socorro');
     expect(PREVIEW_ROUTES[2].city).toBe('Santarém');
-    expect(PREVIEW_ROUTES[3].title).toBe('Aramanai');
+    expect(PREVIEW_ROUTES[3].title).toBe('Praia do Aramanaí');
     expect(PREVIEW_ROUTES[3].city).toBe('Belterra');
   });
 
@@ -59,6 +59,20 @@ describe('previewRoutes', () => {
     expect(merged[4].slug).toBe('rota-aramanai');
   });
 
+  it.each(PREVIEW_ROUTES)('shows exactly one usable card or its preview for $slug', (preview) => {
+    const active = { ...preview, id: '797de3a7-06dc-4c23-abc5-678f62a2a2c1', is_favorite: true };
+    const inactive = { ...active, status: 'inactive' };
+    const cards = (routes: RouteSummary[]) =>
+      mergeRoutesWithPreviews(routes).filter((route) => route.slug === preview.slug);
+
+    expect(cards([])).toEqual([preview]);
+    expect(cards([inactive, preview, { ...active, id: ' ' }])).toEqual([preview]);
+    expect(cards([inactive, active, active, { ...active, id: 'other' }])).toEqual([active]);
+    expect(getRouteAvailability(active)).toBe('available');
+    expect(getRouteAvailability(preview)).toBe('upcoming');
+    expect(isRouteAvailable({ id: active.id, slug: active.slug })).toBe(false);
+  });
+
   it('replaces the Praia do Amor preview with one available API route', () => {
     const preview = PREVIEW_ROUTES[0];
     const canonical = { ...preview, id: '797de3a7-06dc-4c23-abc5-678f62a2a2c1' };
@@ -69,6 +83,8 @@ describe('previewRoutes', () => {
 
     expect(praia([alias])).toEqual([alias]);
     expect(praia([alias, canonical])).toEqual([canonical]);
+    expect(praia([canonical, alias])).toEqual([canonical]);
+    expect(praia([unavailable, alias])).toEqual([alias]);
     expect(praia([unavailable])).toEqual([preview]);
     expect(isRouteAvailable(canonical)).toBe(true);
     expect(isRouteAvailable(alias)).toBe(true);
@@ -90,6 +106,7 @@ describe('previewRoutes', () => {
     };
 
     const merged = mergeRoutesWithPreviews([apiPedral], { isAltamiraRegion: true });
+    expect(mergeRoutesWithPreviews([apiPedral])).toEqual([apiPedral]);
     expect(merged).toHaveLength(1);
     expect(merged[0].slug).toBe('rota-pedral');
   });
