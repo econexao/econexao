@@ -85,7 +85,7 @@ it('shows the source title, license and editing notes for all three João Fona c
     {
       title: 'Perspectiva do rio',
       author: 'Wellington-stm',
-      source: 'https://commons.wikimedia.org/wiki/File:Perspectiva_do_rio_(40976603590).jpg',
+      source: 'https://commons.wikimedia.org/wiki/File:Perspectiva_do_rio_%2840976603590%29.jpg',
       label: 'CC BY 2.0',
       license,
       notice: 'Recorte quadrado e redução de 4% na saturação. Edição sem IA generativa.',
@@ -101,7 +101,7 @@ it('shows the source title, license and editing notes for all three João Fona c
     {
       title: 'Praça da Matriz',
       author: 'Wellington-stm',
-      source: 'https://commons.wikimedia.org/wiki/File:Praça_da_Matriz_(36245255806).jpg',
+      source: 'https://commons.wikimedia.org/wiki/File:Praça_da_Matriz_%2836245255806%29.jpg',
       label: 'CC BY 2.0',
       license,
       notice: 'Recorte quadrado e aumento de 2,5% no brilho. Edição sem IA generativa.',
