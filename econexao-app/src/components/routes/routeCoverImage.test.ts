@@ -256,11 +256,27 @@ describe('getRoutePhotoCount', () => {
     expect(getRoutePhotoCount({ slug: 'rota-pedral' })).toBe(1);
   });
 
-  it('returns 1 for preview routes with bundled cover images', () => {
-    expect(getRoutePhotoCount({ slug: 'rota-alter-do-chao' })).toBe(1);
-    expect(getRoutePhotoCount({ slug: 'rota-ponta-de-pedras' })).toBe(1);
-    expect(getRoutePhotoCount({ slug: 'rota-vila-socorro' })).toBe(1);
-    expect(getRoutePhotoCount({ slug: 'rota-aramanai' })).toBe(1);
+  it.each(['alter-do-chao', 'praia-do-amor', 'ponta-de-pedras', 'vila-socorro', 'aramanai'])(
+    'keeps the cover first and credits three distinct sources for %s',
+    (name) => {
+      const slug = 'rota-' + name;
+      const items = getRouteGalleryImages({ slug, gallery: [] });
+      expect(getRoutePhotoCount({ slug })).toBe(4);
+      expect(items[0].source).toBe(getRouteCoverImage({ slug }));
+      expect(new Set(items.map(item => item.key)).size).toBe(4);
+      expect(new Set(items.map(item => item.alt)).size).toBe(4);
+      expect(items.slice(1).every(item => item.credit?.url.startsWith('https://'))).toBe(true);
+      expect(new Set(items.slice(1).map(item => item.credit?.url)).size).toBe(3);
+      const id = 'preview-route-' + (name === 'praia-do-amor' ? 'alter-do-chao' : name);
+      expect(getRouteGalleryImages({ id })).toEqual(items);
+      expect(getRouteGalleryImages({ slug, gallery: [{ url: 'https://example.test/live.jpg' }] }))
+        .toEqual([expect.objectContaining({ source: { uri: 'https://example.test/live.jpg' } })]);
+    }
+  );
+
+  it('keeps the two Praia do Amor slugs on one gallery', () => {
+    expect(getRouteGalleryImages({ slug: 'rota-praia-do-amor' }))
+      .toEqual(getRouteGalleryImages({ slug: 'rota-alter-do-chao' }));
   });
 
   it('returns 1 when only cover_image_url is present', () => {
