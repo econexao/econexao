@@ -1,5 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 
+import routeGalleryBundles from './routeGalleryBundles.json';
+
 type RouteCover = {
   id?: string | null;
   slug?: string | null;
@@ -13,6 +15,8 @@ type RouteGallery = RouteCover & {
     url: string;
     derivatives?: Record<string, string>;
     alt_text?: string | null;
+    credit?: string | null;
+    license_code?: string | null;
   }>;
 };
 
@@ -57,9 +61,85 @@ const aramanaiCoverImage = require('../../../assets/images/aramanai-1.png');
 type GalleryItem = {
   key: string;
   source: ImageSourcePropType;
+  fullSource?: ImageSourcePropType;
   alt: string;
-  credit?: { author: string; url: string; license?: string };
+  capturedOn?: string;
+  /** Editorial flag independent of the credit and source links. */
+  aiEdited?: boolean;
+  editNotice?: string;
+  credit?: { author: string; url?: string; sourceTitle?: string; license?: string; licenseUrl?: string };
 };
+
+export function getGalleryLicenseUrl(credit?: GalleryItem['credit']): string | undefined {
+  if (credit?.licenseUrl) return credit.licenseUrl;
+  const match = /^CC (BY(?:-SA)?) (2\.0|3\.0|4\.0)$/.exec(credit?.license ?? '');
+  return match ? `https://creativecommons.org/licenses/${match[1].toLowerCase()}/${match[2]}/` : undefined;
+}
+
+const MEDIA_LICENSE_LABELS: Record<string, string> = {
+  'CC-BY-4.0': 'CC BY 4.0',
+  SEMTUR_INSTITUTIONAL: 'Licença institucional SEMTUR',
+  PROPRIETARY: 'Uso autorizado',
+};
+
+const BUNDLED_MEDIA_LICENSE_LABELS: Record<string, string> = {
+  ...MEDIA_LICENSE_LABELS,
+  'CC-BY-2.0': 'CC BY 2.0',
+  'CC-BY-3.0': 'CC BY 3.0',
+  'CC-BY-SA-2.0': 'CC BY-SA 2.0',
+  'CC-BY-SA-3.0': 'CC BY-SA 3.0',
+  'CC-BY-SA-4.0': 'CC BY-SA 4.0',
+};
+
+const galleryImageByPath = new Map<string, ImageSourcePropType>([
+  ['econexao-app/assets/images/joao_fona/orla_2018.jpg', require('../../../assets/images/joao_fona/orla_2018.jpg')],
+  ['econexao-app/assets/images/joao_fona/solar_dos_brancos_2022.jpg', require('../../../assets/images/joao_fona/solar_dos_brancos_2022.jpg')],
+  ['econexao-app/assets/images/joao_fona/praca_da_matriz_2017.jpg', require('../../../assets/images/joao_fona/praca_da_matriz_2017.jpg')],
+]);
+
+const bundledRouteGalleries = new Map<string, GalleryItem[]>(
+  Object.entries(routeGalleryBundles).map(([slug, photos]) => [
+    slug,
+    photos.map(photo => {
+      const source = galleryImageByPath.get(photo.bundle_path);
+      if (source === undefined) {
+        throw new Error(`Foto sem importação estática no manifesto da rota ${slug}: ${photo.bundle_path}`);
+      }
+      return {
+        key: photo.bundle_path,
+        source,
+        alt: photo.alt_text,
+        capturedOn: photo.captured_on,
+        aiEdited: photo.ai_edited,
+        editNotice: photo.ai_edit_notice,
+        credit: {
+          author: photo.credit,
+          sourceTitle: photo.source_title,
+          url: photo.source_url,
+          license: BUNDLED_MEDIA_LICENSE_LABELS[photo.license_code],
+          licenseUrl: photo.license_url,
+        },
+      };
+    }),
+  ]),
+);
+
+function parseCoverCredit(rawCredit: string): Pick<GalleryItem, 'credit' | 'editNotice'> | undefined {
+  const lines = rawCredit.split(/\r?\n/);
+  if (lines.length !== 4 || lines.some(line => !line.trim())) return;
+
+  const [author, url, editNotice, licenseUrl] = lines;
+  if (licenseUrl !== 'https://creativecommons.org/licenses/by/4.0/') return;
+  if (!/^https:\/\/[^/\s?#]+/.test(url) || /[\s\\]/.test(url)) return;
+  try {
+    const source = new URL(url);
+    if (source.protocol !== 'https:' || !source.hostname || source.username || source.password) return;
+  } catch {
+    return;
+  }
+
+  return { credit: { author, url, license: 'CC BY 4.0', licenseUrl }, editNotice };
+}
 
 const pedralStory = {
   author: 'A Voz do Xingu',
@@ -76,18 +156,21 @@ const pedralGallery: GalleryItem[] = [
     key: 'pedral-2',
     source: require('../../../assets/images/pedral_02.jpg'),
     alt: 'Faixa de areia do Pedral com guarda-sóis junto às árvores na margem do Xingu',
+    aiEdited: true,
     credit: pedralStory,
   },
   {
     key: 'pedral-3',
     source: require('../../../assets/images/pedral_03.jpg'),
     alt: 'Banhistas no Xingu junto a uma árvore na margem do Pedral',
+    aiEdited: true,
     credit: pedralStory,
   },
   {
     key: 'pedral-4',
     source: require('../../../assets/images/pedral_04.jpg'),
     alt: 'Travessa de peixe frito com camarões, folhas e limão no Balneário Luiz do Pedral',
+    aiEdited: true,
     credit: {
       author: 'Balneário Luiz do Pedral / Visit Altamira',
       url: 'https://www.visitaltamira.com.br/pt/empresa/balneario-luiz-do-pedral',
@@ -101,6 +184,7 @@ const alterGallery: GalleryItem[] = [
     key: 'amor-2',
     source: require('../../../assets/images/tapajos_amor_02.jpg'),
     alt: 'Barco branco de dois mastros diante da Ilha do Amor',
+    aiEdited: true,
     credit: {
       author: 'Lais Castro',
       url: 'https://commons.wikimedia.org/wiki/File:Ilha_do_Amor%2C_%C3%81lter_do_Ch%C3%A3o.JPG',
@@ -111,6 +195,7 @@ const alterGallery: GalleryItem[] = [
     key: 'amor-3',
     source: require('../../../assets/images/tapajos_amor_03.jpg'),
     alt: 'Ilha do Amor vista entre os galhos da orla de Alter do Chão',
+    aiEdited: true,
     credit: {
       author: 'Juniorc 0111',
       url: 'https://commons.wikimedia.org/wiki/File:Ilha_do_amor_%28_Alter_do_ch%C3%A3o_%29.jpg',
@@ -121,6 +206,7 @@ const alterGallery: GalleryItem[] = [
     key: 'amor-4',
     source: require('../../../assets/images/tapajos_amor_04.jpg'),
     alt: 'Luz alaranjada sobre o rio e quiosques em silhueta',
+    aiEdited: true,
     credit: {
       author: 'idobi',
       url: 'https://commons.wikimedia.org/wiki/File:Alter_do_Ch%C3%A3o_561a.jpg',
@@ -135,6 +221,7 @@ const pontaDePedrasGallery: GalleryItem[] = [
     key: 'pedras-2',
     source: require('../../../assets/images/tapajos_pedras_02.jpg'),
     alt: 'Rochas e banhistas na curva da praia de Ponta de Pedras',
+    aiEdited: true,
     credit: {
       author: 'lubasi',
       url: 'https://commons.wikimedia.org/wiki/File%3AA_dimens%C3%A3o_e_a_beleza_da_praia_de_Ponta_de_Pedras_-_Santar%C3%A9m_-_Par%C3%A1_-_Amazonia_-_Brasil_%284390761380%29.jpg',
@@ -145,6 +232,7 @@ const pontaDePedrasGallery: GalleryItem[] = [
     key: 'pedras-3',
     source: require('../../../assets/images/tapajos_pedras_03.jpg'),
     alt: 'Canoa ao lado de uma árvore diante das rochas',
+    aiEdited: true,
     credit: {
       author: 'lubasi',
       url: 'https://commons.wikimedia.org/wiki/File%3APraia_de_Ponta_de_Pedras_Santar%C3%A9m_Par%C3%A1_Brasil_%284389999419%29.jpg',
@@ -155,6 +243,7 @@ const pontaDePedrasGallery: GalleryItem[] = [
     key: 'pedras-4',
     source: require('../../../assets/images/tapajos_pedras_04.jpg'),
     alt: 'Sol e reflexo no Tapajós entre galhos escuros',
+    aiEdited: true,
     credit: {
       author: 'lubasi',
       url: 'https://commons.wikimedia.org/wiki/File:Por_do_sol_na_Praia_de_Ponta_de_Pedras_Santar%C3%A9m_Par%C3%A1_Amazonia_Brasil_(4494391574).jpg',
@@ -169,6 +258,7 @@ const aramanaiGallery: GalleryItem[] = [
     key: 'aramanai-2',
     source: require('../../../assets/images/tapajos_aramanai_02.jpg'),
     alt: 'Praia de Aramanaí vista entre árvores, com uma canoa à direita',
+    aiEdited: true,
     credit: {
       author: 'Alirio Furtado',
       url: 'https://commons.wikimedia.org/wiki/File:Praia_de_Aramana%C3%AD.jpg',
@@ -179,6 +269,7 @@ const aramanaiGallery: GalleryItem[] = [
     key: 'aramanai-3',
     source: require('../../../assets/images/tapajos_aramanai_03.jpg'),
     alt: 'Vegetação aquática no Igarapé do Encanto durante a cheia',
+    aiEdited: true,
     credit: {
       author: 'Corrêa, Gonçalves, Andrade e Costa',
       url: 'https://www.redalyc.org/journal/6257/625764859011/html/',
@@ -189,6 +280,7 @@ const aramanaiGallery: GalleryItem[] = [
     key: 'aramanai-4',
     source: require('../../../assets/images/tapajos_aramanai_04.jpg'),
     alt: 'Pôr do sol entre nuvens sobre o Tapajós em Aramanaí',
+    aiEdited: true,
     credit: {
       author: 'Alirio Furtado',
       url: 'https://commons.wikimedia.org/wiki/File:P%C3%B4r_do_Sol_na_praia_de_Aramana%C3%AD.jpg',
@@ -203,6 +295,7 @@ const vilaSocorroGallery: GalleryItem[] = [
     key: 'vila-2',
     source: require('../../../assets/images/tapajos_vila_02.jpg'),
     alt: 'Vista aérea de Vila Socorro com a igreja e o caminho até a margem',
+    aiEdited: true,
     credit: {
       author: 'Agência Santarém',
       url: 'https://santarem.pa.gov.br/noticias/infraestrutura-rural/prefeitura-de-santarem-abre-licitacao-para-construcao-de-drenagem-canaletas-dissipadores-pavimentacao-em-concreto-simples-calcada-e-grama-e-recuperacao-do-cais-em-escadaria-da-vila-socorro-qmue6s',
@@ -212,6 +305,7 @@ const vilaSocorroGallery: GalleryItem[] = [
     key: 'vila-3',
     source: require('../../../assets/images/tapajos_vila_03.jpg'),
     alt: 'Casa com telhado de barro e cerca de madeira na cheia',
+    aiEdited: true,
     credit: {
       author: 'Katrine Bentes / Semtur',
       url: 'https://santarem.pa.gov.br/noticias/turismo/vila-socorro-recebe-cursos-intensivos-de-culinaria-regional-e-turismo-de-base-comunitaria-3flk3p',
@@ -221,6 +315,7 @@ const vilaSocorroGallery: GalleryItem[] = [
     key: 'vila-4',
     source: require('../../../assets/images/tapajos_vila_04.jpg'),
     alt: 'Letreiro de Vila Socorro na entrada da comunidade',
+    aiEdited: true,
     credit: {
       author: 'Semtur Santarém',
       url: 'https://santarem.pa.gov.br/noticias/turismo/rumo-ao-lago-grande-saiba-como-chegar-a-vila-socorro-sede-do-ii-festival-gastronomico-e-turistico-ooze5z',
@@ -328,11 +423,25 @@ export const getRouteGalleryImages = (route: RouteGallery): GalleryItem[] => {
   if (route.gallery?.length) {
     const remote = route.gallery.map((media, index) => ({
       key: media.url,
-      source: { uri: media.derivatives?.card ?? media.url } as ImageSourcePropType,
+      source: { uri: media.derivatives?.card ?? media.url },
       alt: media.alt_text || `Foto ${index + 1} da rota ${route.slug || ''}`.trim(),
     }));
-    // The API includes the cover itself as the first gallery item.
+
     if (remote.length === 1 && route.gallery[0].url === route.cover_image_url) {
+      const bundled = route.cover_image_url && route.slug ? bundledRouteGalleries.get(route.slug) : undefined;
+      if (bundled) {
+        const media = route.gallery[0];
+        const author = media.credit?.trim();
+        const license = media.license_code ? MEDIA_LICENSE_LABELS[media.license_code] : undefined;
+        const coverCredit = author && media.license_code === 'CC-BY-4.0' ? parseCoverCredit(author) : undefined;
+        const largeUri = media.derivatives?.hero ?? media.url;
+        const cover: GalleryItem = {
+          ...remote[0],
+          ...(largeUri !== remote[0].source.uri ? { fullSource: { uri: largeUri } } : {}),
+          ...(coverCredit ?? (author ? { credit: { author, license } } : {})),
+        };
+        return [cover, ...bundled];
+      }
       const local = isPedralRoute(route) ? pedralGallery : tapajosGallery(route);
       if (local) return [...remote, ...local.slice(1)];
     }

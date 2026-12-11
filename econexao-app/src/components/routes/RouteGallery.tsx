@@ -2,7 +2,6 @@ import React, { useRef, useState } from 'react';
 import {
   Animated,
   Image,
-  Linking,
   Modal,
   ScrollView,
   StatusBar,
@@ -13,12 +12,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { Link } from 'expo-router';
 
 import type { RouteDetail } from '../../api/types';
 import { theme } from '../../theme/theme';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { makeAccessibleButton } from '../../utils/accessibility';
-import { getRouteGalleryImages } from './routeCoverImage';
+import { getGalleryLicenseUrl, getRouteGalleryImages } from './routeCoverImage';
 
 const CARD_STEP = 172;
 
@@ -45,6 +45,11 @@ export const RouteGallery: React.FC<{ route: RouteDetail }> = ({ route }) => {
   if (!images.length) return null;
 
   const activeImage = selectedImageIndex !== null ? images[selectedImageIndex] : null;
+  const activeCredit = activeImage?.credit;
+  const sourceUrl = activeCredit?.url;
+  const creditPrefix = activeCredit?.sourceTitle ? `${activeCredit.sourceTitle} · Foto de ` : 'Foto de ';
+  const licenseUrl = getGalleryLicenseUrl(activeCredit);
+  const aiEdited = activeImage?.aiEdited === true;
   const hasMultiple = images.length > 1;
 
   const handleNextImage = () => {
@@ -172,7 +177,7 @@ export const RouteGallery: React.FC<{ route: RouteDetail }> = ({ route }) => {
           <View style={styles.modalImageContainer}>
             {activeImage && (
               <Image
-                source={activeImage.source}
+                source={activeImage.fullSource ?? activeImage.source}
                 style={styles.fullscreenImage}
                 resizeMode="contain"
                 accessible
@@ -209,19 +214,20 @@ export const RouteGallery: React.FC<{ route: RouteDetail }> = ({ route }) => {
           {activeImage && (
             <View style={styles.modalFooter}>
               <Text style={styles.modalCaption}>{activeImage.alt}</Text>
-              {activeImage.credit && (
+              {(activeCredit || aiEdited || activeImage.editNotice) && (
                 <View style={styles.credits}>
-                  <Text style={styles.creditLink} accessibilityRole="link"
-                    onPress={() => Linking.openURL(activeImage.credit!.url)}>
-                    Edição por IA · Foto de {activeImage.credit.author}
-                  </Text>
-                  {activeImage.credit.license && (
-                    <Text style={styles.creditLink} accessibilityRole="link"
-                      onPress={() => Linking.openURL('https://creativecommons.org/licenses/' +
-                        activeImage.credit!.license!.slice(3).toLowerCase().replace(' ', '/') + '/')}>
-                      {activeImage.credit.license}
-                    </Text>
-                  )}
+                  {aiEdited && <Text style={styles.creditText}>Edição por IA</Text>}
+                  {activeCredit && sourceUrl ? (
+                    <Link href={sourceUrl} target="_blank" rel="noopener noreferrer" style={[styles.creditText, styles.creditLink]}>
+                      {creditPrefix}{activeCredit.author}
+                    </Link>
+                  ) : activeCredit && <Text style={styles.creditText}>{creditPrefix}{activeCredit.author}</Text>}
+                  {licenseUrl ? (
+                    <Link href={licenseUrl} target="_blank" rel="noopener noreferrer" style={[styles.creditText, styles.creditLink]}>
+                      {activeCredit?.license}
+                    </Link>
+                  ) : activeCredit?.license && <Text style={styles.creditText}>{activeCredit.license}</Text>}
+                  {activeImage.editNotice && <Text style={styles.creditText}>{activeImage.editNotice}</Text>}
                 </View>
               )}
             </View>
@@ -324,7 +330,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   credits: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 12 },
-  creditLink: { color: '#ddd', textDecorationLine: 'underline', paddingVertical: 10, textAlign: 'center' },
+  creditText: { color: '#ddd', paddingVertical: 10, textAlign: 'center' },
+  creditLink: { textDecorationLine: 'underline' },
   modalCaption: {
     ...theme.typography.bodyMd,
     color: '#ffffff',

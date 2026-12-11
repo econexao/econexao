@@ -1,0 +1,40 @@
+{
+  "rota-centro-historico-joao-fona": [
+    {
+      "bundle_path": "econexao-app/assets/images/joao_fona/orla_2018.jpg",
+      "credit": "Wellington-stm",
+      "alt_text": "Banco de madeira e arbustos junto ao guarda-corpo da orla em frente ao João Fona, em junho de 2018.",
+      "license_code": "CC-BY-2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Perspectiva_do_rio_(40976603590).jpg",
+      "ai_edit_notice": "Recorte quadrado e redução de 4% na saturação. Edição sem IA generativa.",
+      "ai_edited": false,
+      "source_title": "Perspectiva do rio",
+      "captured_on": "2018-06-10"
+    },
+    {
+      "bundle_path": "econexao-app/assets/images/joao_fona/solar_dos_brancos_2022.jpg",
+      "credit": "Aerea100",
+      "alt_text": "Fachada de esquina do Solar dos Brancos, revestida de azulejos e com janelas em arco, em novembro de 2022.",
+      "license_code": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Solar_dos_Brancos.jpg",
+      "ai_edit_notice": "Recorte quadrado e aumento de 3% na saturação. Edição sem IA generativa. A adaptação permanece sob CC BY-SA 4.0.",
+      "ai_edited": false,
+      "source_title": "Solar dos Brancos",
+      "captured_on": "2022-11-14"
+    },
+    {
+      "bundle_path": "econexao-app/assets/images/joao_fona/praca_da_matriz_2017.jpg",
+      "credit": "Wellington-stm",
+      "alt_text": "Torres azuis da Catedral acima das árvores da Praça da Matriz, vistas do Tapajós em julho de 2017.",
+      "license_code": "CC-BY-2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Praça_da_Matriz_(36245255806).jpg",
+      "ai_edit_notice": "Recorte quadrado e aumento de 2,5% no brilho. Edição sem IA generativa.",
+      "ai_edited": false,
+      "source_title": "Praça da Matriz",
+      "captured_on": "2017-07-30"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import {
   getRouteCity,
   getRegionDisplayName,
   getRouteDescription,
+  getGalleryLicenseUrl,
   getRouteGalleryImages,
   getRoutePhotoCount,
   isAmbeRoute,
@@ -17,6 +18,7 @@ import {
   isQuedaDaguaRoute,
   isRaizesXinguRoute,
 } from './routeCoverImage';
+import routeGalleryBundles from './routeGalleryBundles.json';
 
 describe('getRouteDisplayName', () => {
   it('standardizes Rota do Pedral to Balneário Luiz do Pedral', () => {
@@ -129,8 +131,198 @@ describe('getRouteGalleryImages', () => {
     });
 
     expect(gallery).toHaveLength(2);
-    expect(gallery[0]).toEqual(expect.objectContaining({ source: { uri: 'https://example.test/card.jpg' }, alt: 'Praia' }));
+    expect(gallery[0]).toEqual({
+      key: 'https://example.test/original.jpg',
+      source: { uri: 'https://example.test/card.jpg' },
+      alt: 'Praia',
+    });
   });
+
+  it('preserves the remote Pedral cover and its legacy complements', () => {
+    const url = 'https://example.test/cover.jpg';
+    const items = getRouteGalleryImages({
+      slug: 'rota-pedral',
+      cover_image_url: url,
+      gallery: [{ url, credit: 'Fotógrafa da capa', license_code: 'CC-BY-4.0', alt_text: 'Capa revisada' }],
+    });
+    expect(items).toHaveLength(4);
+    expect(items[0]).toEqual({
+      key: url,
+      source: { uri: url },
+      alt: 'Capa revisada',
+    });
+    expect(items.filter(item => item.key === url)).toHaveLength(1);
+  });
+
+  it('adds the three licensed João Fona complements after its remote cover', () => {
+    const url = 'https://example.test/fona-cover.webp';
+    const card = 'https://example.test/fona-card.webp';
+    const hero = 'https://example.test/fona-hero.webp';
+    const route = {
+      slug: 'rota-centro-historico-joao-fona',
+      cover_image_url: url,
+      gallery: [{ url, derivatives: { card, hero }, credit: 'Fábio Zuker / Amazônia Real', license_code: 'CC-BY-4.0' }],
+    };
+    const [cover, ...complements] = getRouteGalleryImages(route);
+    expect(cover).toMatchObject({
+      key: url,
+      source: { uri: card },
+      fullSource: { uri: hero },
+      credit: { author: 'Fábio Zuker / Amazônia Real', license: 'CC BY 4.0' },
+    });
+    expect(getRouteCoverImage(route)).toEqual({ uri: url });
+    expect(getRoutePhotoCount(route)).toBe(4);
+    expect(complements.map(item => item.credit)).toEqual([
+      {
+        author: 'Wellington-stm',
+        sourceTitle: 'Perspectiva do rio',
+        url: 'https://commons.wikimedia.org/wiki/File:Perspectiva_do_rio_(40976603590).jpg',
+        license: 'CC BY 2.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
+      },
+      {
+        author: 'Aerea100',
+        sourceTitle: 'Solar dos Brancos',
+        url: 'https://commons.wikimedia.org/wiki/File:Solar_dos_Brancos.jpg',
+        license: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+      },
+      {
+        author: 'Wellington-stm',
+        sourceTitle: 'Praça da Matriz',
+        url: 'https://commons.wikimedia.org/wiki/File:Praça_da_Matriz_(36245255806).jpg',
+        license: 'CC BY 2.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/2.0/',
+      },
+    ]);
+    expect(complements.map(item => item.aiEdited)).toEqual([false, false, false]);
+    expect(complements.map(item => item.capturedOn)).toEqual(['2018-06-10', '2022-11-14', '2017-07-30']);
+    expect(complements.map(item => item.editNotice)).toEqual([
+      expect.stringContaining('redução de 4% na saturação'),
+      expect.stringContaining('A adaptação permanece sob CC BY-SA 4.0.'),
+      expect.stringContaining('aumento de 2,5% no brilho'),
+    ]);
+    expect(complements.map(item => item.alt)).toEqual([
+      expect.stringContaining('junho de 2018'),
+      expect.stringContaining('novembro de 2022'),
+      expect.stringContaining('julho de 2017'),
+    ]);
+  });
+
+  it('scopes the João Fona complements to the canonical slug and a matching single cover', () => {
+    const url = 'https://example.test/fona-cover.webp';
+    const route = { slug: 'rota-centro-historico-joao-fona', cover_image_url: url };
+    const other = { url: 'https://example.test/fona-other.webp' };
+    expect(getRouteGalleryImages(route)).toEqual([]);
+    expect(getRouteGalleryImages({ ...route, gallery: [] })).toEqual([]);
+    expect(getRouteGalleryImages({ ...route, gallery: [other] }).map(item => item.key)).toEqual([other.url]);
+    expect(getRouteGalleryImages({ ...route, gallery: [{ url }, other] }).map(item => item.key))
+      .toEqual([url, other.url]);
+    expect(getRouteGalleryImages({ ...route, cover_image_url: '', gallery: [{ url: '' }] })).toHaveLength(1);
+    expect(getRouteGalleryImages({ ...route, slug: 'joao-fona', gallery: [{ url }] })).toHaveLength(1);
+  });
+
+  it('follows the shared manifest order and resolves each exact static import', () => {
+    const slug = 'rota-centro-historico-joao-fona';
+    const additionalLicenses = [
+      { license_code: 'CC-BY-3.0', license_url: 'https://creativecommons.org/licenses/by/3.0/' },
+      { license_code: 'CC-BY-SA-2.0', license_url: 'https://creativecommons.org/licenses/by-sa/2.0/' },
+      { license_code: 'CC-BY-SA-3.0', license_url: 'https://creativecommons.org/licenses/by-sa/3.0/' },
+    ];
+    const orderedPhotos = [...routeGalleryBundles[slug]].reverse()
+      .map((photo, index) => ({ ...photo, ...additionalLicenses[index] }));
+    const paths = orderedPhotos.map(photo => photo.bundle_path);
+    const appRelativeImports = paths.map(path => path.replace(/^econexao-app\//, '../../../'));
+    jest.doMock('./routeGalleryBundles.json', () => ({ [slug]: orderedPhotos }));
+    appRelativeImports.forEach((path, index) => jest.doMock(path, () => ({ uri: paths[index] })));
+    try {
+      jest.isolateModules(() => {
+        const coverUrl = 'https://example.test/fona-cover.webp';
+        const resolver = jest.requireActual<typeof import('./routeCoverImage')>('./routeCoverImage');
+        const photos = resolver.getRouteGalleryImages({
+          slug,
+          cover_image_url: coverUrl,
+          gallery: [{ url: coverUrl }],
+        });
+        expect(photos.map(photo => photo.source)).toEqual(
+          [coverUrl, ...paths].map(uri => ({ uri })),
+        );
+        expect(photos.slice(1).map(photo => photo.credit?.sourceTitle)).toEqual(
+          orderedPhotos.map(photo => photo.source_title),
+        );
+        expect(photos.slice(1).map(photo => photo.credit?.license)).toEqual(['CC BY 3.0', 'CC BY-SA 2.0', 'CC BY-SA 3.0']);
+        expect(photos.slice(1).map(photo => getGalleryLicenseUrl(photo.credit))).toEqual(
+          additionalLicenses.map(photo => photo.license_url),
+        );
+      });
+    } finally {
+      jest.dontMock('./routeGalleryBundles.json');
+      appRelativeImports.forEach(path => jest.dontMock(path));
+    }
+  });
+
+  it('rejects a manifest path with no matching static import during module loading', () => {
+    const slug = 'rota-centro-historico-joao-fona';
+    jest.doMock('./routeGalleryBundles.json', () => ({
+      [slug]: [{ ...routeGalleryBundles[slug][0], bundle_path: 'econexao-app/assets/images/unregistered.jpg' }],
+    }));
+    try {
+      expect(() => jest.isolateModules(() => jest.requireActual('./routeCoverImage')))
+        .toThrow('Foto sem importação estática no manifesto da rota rota-centro-historico-joao-fona: econexao-app/assets/images/unregistered.jpg');
+    } finally {
+      jest.dontMock('./routeGalleryBundles.json');
+    }
+  });
+
+  it.each([
+    ['http://example.test/original', 'https://creativecommons.org/licenses/by/4.0/'],
+    ['https://user:password@example.test/original', 'https://creativecommons.org/licenses/by/4.0/'],
+    ['https:///not-a-source', 'https://creativecommons.org/licenses/by/4.0/'],
+    ['https://example.test/original', 'https://creativecommons.org/licenses/by-sa/4.0/'],
+    ['https://example.test/original', ''],
+  ])('preserves legacy cover text when its source or license cannot be read as a credit block', (sourceUrl, licenseUrl) => {
+    const url = 'https://example.test/cover.webp';
+    const credit = ['Autoria', sourceUrl, 'Fotografia de arquivo de 2017.', licenseUrl].join('\n').trim();
+    const [cover] = getRouteGalleryImages({
+      slug: 'rota-centro-historico-joao-fona',
+      cover_image_url: url,
+      gallery: [{ url, credit, license_code: 'CC-BY-4.0' }],
+    });
+    expect(cover.credit).toEqual({ author: credit, license: 'CC BY 4.0' });
+    expect(cover.editNotice).toBeUndefined();
+  });
+
+  it('parses a four-line credit only for the manifest cover with the matching license', () => {
+    const url = 'https://example.test/cover.webp';
+    const credit = 'Autoria\nhttps://example.test/original\nFotografia de arquivo de 2017.\nhttps://creativecommons.org/licenses/by/4.0/';
+    const route = { slug: 'rota-centro-historico-joao-fona', cover_image_url: url };
+    const media = { url, credit, license_code: 'CC-BY-4.0' };
+    const [cover] = getRouteGalleryImages({ ...route, gallery: [{ ...media, license_code: 'PROPRIETARY' }] });
+    expect(cover.credit).toEqual({ author: credit, license: 'Uso autorizado' });
+
+    const remoteGallery = getRouteGalleryImages({ ...route, gallery: [media, { ...media, url: 'https://example.test/second.webp' }] });
+    expect(remoteGallery).toHaveLength(2);
+    expect(remoteGallery.map(item => item.credit)).toEqual([undefined, undefined]);
+    expect(getRouteGalleryImages({ ...route, slug: 'outra-rota', gallery: [media] })[0].credit).toBeUndefined();
+  });
+
+  it('uses the explicit license link and avoids a Creative Commons URL for other terms', () => {
+    expect(getGalleryLicenseUrl({ author: 'Acervo', license: 'Uso autorizado' })).toBeUndefined();
+    expect(getGalleryLicenseUrl({ author: 'Acervo', license: 'Licença institucional SEMTUR', licenseUrl: 'https://example.test/termos' }))
+      .toBe('https://example.test/termos');
+  });
+
+  it.each([['rota-pindobal', 4], ['rota-massanori', 3], ['rota-ambe', 3], ['rota-queda-dagua', 3], ['rota-raizes-do-xingu', 4]])(
+    'keeps the API singleton for %s and only uses its local gallery if the API supplies none',
+    (slug, expected) => {
+      const url = 'https://example.test/cover.jpg';
+      const local = getRouteGalleryImages({ slug });
+      const items = getRouteGalleryImages({ slug, cover_image_url: url, gallery: [{ url }] });
+      expect(local).toHaveLength(expected);
+      expect(items).toHaveLength(1);
+      expect(items[0].source).toEqual({ uri: url });
+    },
+  );
 
   it('provides the four bundled editorial photos only as Pindobal fallback', () => {
     expect(getRouteGalleryImages({ slug: 'rota-pindobal' })).toHaveLength(4);
@@ -142,7 +334,8 @@ describe('getRouteGalleryImages', () => {
     expect(items).toHaveLength(4);
     expect(items[0].source).toBe(getPedralCoverImage({ slug: 'rota-pedral' }));
     expect(new Set(items.map(item => item.alt)).size).toBe(4);
-    expect(items.slice(1).every(item => item.credit?.url.startsWith('https://'))).toBe(true);
+    expect(items.slice(1).every(item => item.credit?.url?.startsWith('https://'))).toBe(true);
+    expect(items.map(item => item.aiEdited)).toEqual([undefined, true, true, true]);
     for (const id of ['route-pedral', 'a17a314a-0000-4000-8000-000000000002']) {
       expect(getRouteGalleryImages({ id, gallery: [] })).toEqual(items);
     }
@@ -282,7 +475,8 @@ describe('getRoutePhotoCount', () => {
       expect(items[0].source).toBe(getRouteCoverImage({ slug }));
       expect(new Set(items.map(item => item.key)).size).toBe(4);
       expect(new Set(items.map(item => item.alt)).size).toBe(4);
-      expect(items.slice(1).every(item => item.credit?.url.startsWith('https://'))).toBe(true);
+      expect(items.slice(1).every(item => item.credit?.url?.startsWith('https://'))).toBe(true);
+      expect(items.map(item => item.aiEdited)).toEqual([undefined, true, true, true]);
       expect(new Set(items.slice(1).map(item => item.credit?.url)).size).toBe(3);
       const id = 'preview-route-' + (name === 'praia-do-amor' ? 'alter-do-chao' : name);
       expect(getRouteGalleryImages({ id })).toEqual(items);
