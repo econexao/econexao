@@ -269,6 +269,16 @@ describe('getRoutePhotoCount', () => {
       expect(new Set(items.slice(1).map(item => item.credit?.url)).size).toBe(3);
       const id = 'preview-route-' + (name === 'praia-do-amor' ? 'alter-do-chao' : name);
       expect(getRouteGalleryImages({ id })).toEqual(items);
+      const cover = { url: 'https://example.test/cover.jpg', alt_text: 'Capa oficial' };
+      const detail = { slug, cover_image_url: cover.url, gallery: [cover] };
+      expect(getRouteGalleryImages(detail)).toEqual([
+        { key: cover.url, source: { uri: cover.url }, alt: cover.alt_text },
+        ...items.slice(1),
+      ]);
+      expect(getRoutePhotoCount(detail)).toBe(4);
+      const gallery = [cover, { url: 'https://example.test/second.jpg' }];
+      expect(getRouteGalleryImages({ ...detail, gallery }).map(item => item.key))
+        .toEqual(gallery.map(item => item.url));
       expect(getRouteGalleryImages({ slug, gallery: [{ url: 'https://example.test/live.jpg' }] }))
         .toEqual([expect.objectContaining({ source: { uri: 'https://example.test/live.jpg' } })]);
     }

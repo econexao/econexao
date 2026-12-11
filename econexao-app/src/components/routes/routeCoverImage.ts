@@ -292,11 +292,17 @@ export const getRaizesXinguCoverImage = (route: RouteCover): ImageSourcePropType
 
 export const getRouteGalleryImages = (route: RouteGallery): GalleryItem[] => {
   if (route.gallery?.length) {
-    return route.gallery.map((media, index) => ({
+    const remote = route.gallery.map((media, index) => ({
       key: media.url,
       source: { uri: media.derivatives?.card ?? media.url } as ImageSourcePropType,
       alt: media.alt_text || `Foto ${index + 1} da rota ${route.slug || ''}`.trim(),
     }));
+    // The API includes the cover itself as the first gallery item.
+    if (remote.length === 1 && route.gallery[0].url === route.cover_image_url) {
+      const local = tapajosGallery(route);
+      if (local) return [...remote, ...local.slice(1)];
+    }
+    return remote;
   }
 
   if (isPindobalRoute(route)) {
