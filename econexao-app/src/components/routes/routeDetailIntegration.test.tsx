@@ -3,6 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 import { Image, Text, TouchableOpacity } from 'react-native';
 
 import RouteDetailScreen from '../../../app/route/[routeId]/index';
+import { segmentedGeometry } from '../map/segmentedRoute.fixture';
 import {
   useActorCategoriesQuery,
   useRouteAlertsQuery,
@@ -560,6 +561,32 @@ describe('RouteDetailScreen Integration (ECO-0901..0907)', () => {
     expect(contents).not.toContain('4G Parcial');
     expect(contents).not.toContain('Asfalto e Terra');
     expect(contents).not.toContain('Dinheiro e Pix');
+  });
+
+  it('shows road and ferry details and ignores cached dynamic origins for Vila Socorro', async () => {
+    const { useQueryClient } = require('@tanstack/react-query');
+    const { useAppContext } = require('../../state/useAppContext');
+    const { initialAppState } = require('../../state/appReducer');
+    (useAppContext as jest.Mock).mockReturnValue({
+      state: { ...initialAppState, featureFlags: { ...initialAppState.featureFlags, dynamicRouting: true } },
+    });
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ routeId: 'route-vila', originId: 'current-location-preview' });
+    (useRouteDetailQuery as jest.Mock).mockReturnValue({
+      data: { ...mockRouteDetailData, id: 'route-vila', slug: 'rota-vila-socorro', title: 'Vila Socorro' },
+    });
+    (useRouteMapQuery as jest.Mock).mockReturnValue({ data: { geometry: segmentedGeometry, pins: [] } });
+    const getQueryData = jest.fn();
+    (useQueryClient as jest.Mock).mockReturnValue({ getQueryData });
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => { tree = renderer.create(<RouteDetailScreen />); });
+    expect(useRouteMapQuery).toHaveBeenCalledWith('route-vila', { origin_id: 'origin-rodoviaria' });
+    expect(getQueryData).not.toHaveBeenCalled();
+    const rendered = JSON.stringify(tree.toJSON());
+    expect(rendered).toContain('Rampa A');
+    expect(rendered).toContain('Rampa B');
+    expect(rendered).toContain('5,1 km · ~10 min');
+    expect(rendered).not.toContain('~0 min');
+    act(() => tree.unmount());
   });
 
   it('hides "Escolher no mapa" and ignores ephemeral cache when dynamicRouting is false (fail-closed remediation ECO-2311)', async () => {

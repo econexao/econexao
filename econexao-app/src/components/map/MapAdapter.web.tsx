@@ -15,7 +15,7 @@ import {
   filterPinsByDensity,
   formatCoordinateDisplay,
   getFitCoordinates,
-  getGeometryCoordinates,
+  getRouteDrawing,
   getInitialRegion,
   getItemAccessibilityLabel,
   getItemCategoryLabel,
@@ -429,6 +429,15 @@ const CameraSync: React.FC<{
   const lastFittedSignatureRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const container = map.getContainer();
+    if (!container) return;
+    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map]);
+
+  useEffect(() => {
     if (bounds && map && boundsSignature && lastFittedSignatureRef.current !== boundsSignature) {
       lastFittedSignatureRef.current = boundsSignature;
       try {
@@ -494,13 +503,20 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
 }) => {
   const mapRef = useRef<LeafletMap | null>(null);
   const items = pins ?? actors ?? EMPTY_PINS;
-  const routeCoordinates = useMemo(() => getGeometryCoordinates(geometry), [geometry]);
+  const { lines, ramps } = useMemo(() => getRouteDrawing(geometry), [geometry]);
+  const hasPath = lines.some((line) => line.length >= 2);
+  const rampIcon = useMemo(() => ramps.length ? L.divIcon({
+    className: 'econexao-ferry-ramp',
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    html: '<span style="display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid white;background:#075985;color:white;font-size:16px">⚓︎</span>',
+  }) : undefined, [ramps]);
   const fitCoordinates = useMemo(
     () => getFitCoordinates(bounds, geometry, items),
     [bounds, geometry, items]
   );
   const prefersReducedMotion = useReducedMotion();
-  const motionRouteSignature = useMemo(() => JSON.stringify(routeCoordinates), [routeCoordinates]);
+  const motionRouteSignature = useMemo(() => JSON.stringify(lines), [lines]);
 
   useEffect(() => {
     ensurePinMotionStyles();
@@ -608,8 +624,8 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
     isDestinationSelected, !prefersReducedMotion && !endpointsAppeared.current ? PIN_ENTER_CLASS : ''
   ), [isDestinationSelected, prefersReducedMotion]);
   useEffect(() => {
-    if (routeEndpoints.start && routeEndpoints.destination && routeCoordinates.length >= 2) endpointsAppeared.current = true;
-  }, [routeEndpoints, routeCoordinates.length]);
+    if (routeEndpoints.start && routeEndpoints.destination && hasPath) endpointsAppeared.current = true;
+  }, [routeEndpoints, hasPath]);
   const routeStartA11y = useMemo(
     () => getRouteStartPinAccessibilityLabel(routeEndpoints.start),
     [routeEndpoints.start]
@@ -658,22 +674,34 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
           onViewportChange={setViewport}
         />
 
-        {routeCoordinates.length >= 2 && (
-          <>
+        {lines.map((routeCoordinates, index) => routeCoordinates.length >= 2 && (
+          <React.Fragment key={index}>
             <Polyline
               positions={routeCoordinates.map(({ latitude, longitude }) => [latitude, longitude])}
               pathOptions={{ color: theme.colors.brandForest, weight: 5 }}
             />
             <RouteHighlight
               coordinates={routeCoordinates}
-              signature={motionRouteSignature}
+              signature={motionRouteSignature + index}
               reducedMotion={prefersReducedMotion}
             />
-          </>
-        )}
+          </React.Fragment>
+        ))}
+        {ramps.map(({ label, coordinate }) => (
+          <Marker
+            key={label}
+            position={[coordinate.latitude, coordinate.longitude]}
+            icon={rampIcon}
+            title={label}
+            alt={label}
+            interactive={false}
+            keyboard={false}
+            zIndexOffset={900}
+          />
+        ))}
 
         {/* Marcador de Início da Rota (Origem) */}
-        {routeEndpoints.start && routeCoordinates.length >= 2 && (
+        {routeEndpoints.start && hasPath && (
           <Marker
             key="route-start-pin"
             position={[routeEndpoints.start.latitude, routeEndpoints.start.longitude]}
@@ -699,7 +727,7 @@ export const MapAdapter: React.FC<MapAdapterProps> = ({
         )}
 
         {/* Marcador de Destino Especial da Rota (Fim) */}
-        {routeEndpoints.destination && routeCoordinates.length >= 2 && (
+        {routeEndpoints.destination && hasPath && (
           <Marker
             key="route-destination-pin"
             position={[routeEndpoints.destination.latitude, routeEndpoints.destination.longitude]}

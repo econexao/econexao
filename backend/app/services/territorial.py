@@ -37,6 +37,7 @@ from app.schemas.envelopes import (
     RouteMapPayloadSchema,
     RouteOriginListEnvelope,
     RouteOriginSchema,
+    RouteSegmentSchema,
     RouteSummarySchema,
 )
 from app.services.media_resolution import MediaResolutionService
@@ -303,12 +304,35 @@ class TerritorialService:
     # ECO-0504: Route Geometry & Map Payload
     # -------------------------------------------------------------------------
 
+    async def _itinerary(
+        self, route_id: uuid.UUID, origin_id: uuid.UUID | None
+    ) -> RouteGeometrySchema | None:
+        rows = await self.repo.get_itinerary_segments(route_id, origin_id)
+        if [(r["position"], r["mode"]) for r in rows] != [
+            (1, "road"), (2, "ferry"), (3, "road")
+        ]:
+            return None
+        legs = [RouteSegmentSchema.model_validate(row) for row in rows]
+        if any(a.end_name != b.start_name for a, b in zip(legs[:-1], legs[1:], strict=True)):
+            return None
+        if not legs[0].geojson or not legs[2].geojson:
+            return None
+        # Unknown crossing or waiting time must not become a road-only total.
+        return RouteGeometrySchema(
+            id=rows[0]["id"], route_origin_id=rows[0]["route_origin_id"],
+            provider="multimodal", segments=legs,
+        )
+
     async def get_route_geometry(
         self, route_id: uuid.UUID, origin_id: uuid.UUID | None = None
     ) -> RouteGeometryEnvelope | None:
         route = await self.repo.get_route_by_id(route_id)
         if not route:
             return None
+
+        if getattr(route, "slug", None) == "rota-vila-socorro":
+            itinerary = await self._itinerary(route_id, origin_id)
+            return RouteGeometryEnvelope(data=itinerary) if itinerary else None
 
         geom, geojson_obj = await self.repo.get_route_geometry(route_id, origin_id)
         if not geom:
@@ -341,12 +365,26 @@ class TerritorialService:
         ):
             return None
 
-        geom, geojson_obj = await self.repo.get_route_geometry(
-            route_id, origin_id, simplify_tolerance=simplify_tolerance
-        )
-
         geom_schema: RouteGeometrySchema | None = None
         selected_origin_id = origin_id
+        geom = None
+        geojson_obj: dict[str, Any] | None
+        if getattr(route, "slug", None) == "rota-vila-socorro":
+            geom_schema = await self._itinerary(route_id, origin_id)
+            if not geom_schema:
+                return None
+            selected_origin_id = geom_schema.route_origin_id
+            geojson_obj = {
+                "type": "MultiLineString",
+                "coordinates": [
+                    leg.geojson["coordinates"] for leg in geom_schema.segments
+                    if leg.mode == "road" and leg.geojson
+                ],
+            }
+        else:
+            geom, geojson_obj = await self.repo.get_route_geometry(
+                route_id, origin_id, simplify_tolerance=simplify_tolerance
+            )
         if geom:
             geom_schema = RouteGeometrySchema(
                 id=geom.id,
@@ -490,7 +528,15 @@ class TerritorialService:
         # route_bounds strictly derived from geometry or corridor pins
         bounds: dict[str, float] | None = None
         if geojson_obj is not None:
-            bounds = await self.repo.get_buffered_route_bounds(geojson_obj, route_buffer_m)
+            extent = geojson_obj
+            if geom_schema and geom_schema.segments:
+                extent = {
+                    "type": "MultiLineString",
+                    "coordinates": [
+                        leg.geojson["coordinates"] for leg in geom_schema.segments if leg.geojson
+                    ],
+                }
+            bounds = await self.repo.get_buffered_route_bounds(extent, route_buffer_m)
         elif geom and geom.bounds:
             raw_bounds = geom.bounds
             min_lng = raw_bounds.get("min_lng", raw_bounds.get("min_lon"))

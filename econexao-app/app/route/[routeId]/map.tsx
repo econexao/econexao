@@ -10,6 +10,7 @@ import { AppHeader } from '../../../src/components/common/AppHeader';
 import { Badge } from '../../../src/components/common/Badge';
 import { CategoryFilters } from '../../../src/components/catalog/CategoryFilters';
 import { MapAdapter } from '../../../src/components/map/MapAdapter';
+import { RouteSegmentLegend } from '../../../src/components/map/RouteSegmentLegend';
 import { GoogleNavigationMap } from '../../../src/components/map/GoogleNavigationMap';
 import { GooglePlacePhoto } from '../../../src/components/common/GooglePlacePhoto';
 import { EmptyStateView, ErrorStateView, LoadingView } from '../../../src/components/common/UIStateViews';
@@ -22,13 +23,14 @@ import {
   filterPinsByModeAndCategory,
   formatCoordinateDisplay,
   getBoundsCoordinates,
+  getRouteDrawing,
   isContractPinColor,
   isContractPinIcon,
   isCoordinateWithinBounds,
 } from '../../../src/components/map/MapAdapter.helpers';
 import { apiClient } from '../../../src/api/client';
 import { queryKeys } from '../../../src/api/queryKeys';
-import { CHOOSE_ON_MAP_ORIGIN_ID } from '../../../src/components/routes/OriginSelector';
+import { CHOOSE_ON_MAP_ORIGIN_ID, MY_LOCATION_ORIGIN_ID } from '../../../src/components/routes/OriginSelector';
 import { DynamicLocationConsentModal } from '../../../src/components/routes/DynamicLocationConsentModal';
 import { GoogleRoutesMapNotice } from '../../../src/components/routes/GoogleRoutesMapNotice';
 import { hasValidLocationConsent, LOCATION_CONSENT_STORAGE_KEY, subscribeLocationConsentRevocation } from '../../../src/auth/locationConsent';
@@ -89,7 +91,6 @@ const AccessibleMapControl = ({
 export default function MapScreen() {
   const router = useRouter();
   const { state: appState } = useAppContext();
-  const isDynamicRoutingEnabled = Boolean(appState?.featureFlags?.dynamicRouting);
 
   let queryClient: ReturnType<typeof useQueryClient> | undefined;
   try {
@@ -100,7 +101,7 @@ export default function MapScreen() {
 
   const {
     routeId: legacyId = '',
-    originId,
+    originId: requestedOriginId,
     actorId: initialActorId,
     mode: initialMode,
     viewMode: initialViewMode,
@@ -116,6 +117,12 @@ export default function MapScreen() {
     q?: string;
   }>();
   const { id: routeId, slug } = useResolvedRoute(legacyId);
+  const routeDetail = useRouteDetailQuery(routeId);
+  const publicSlug = slug ?? routeDetail.data?.slug;
+  const isFerryRoute = publicSlug === 'rota-vila-socorro' || routeDetail.data?.slug === 'rota-vila-socorro';
+  const isDynamicRoutingEnabled = Boolean(appState?.featureFlags?.dynamicRouting && publicSlug) && !isFerryRoute;
+  const originId = requestedOriginId === MY_LOCATION_ORIGIN_ID || requestedOriginId === CHOOSE_ON_MAP_ORIGIN_ID
+    ? undefined : requestedOriginId;
 
   const onRouteMapLoaded = useRouteUsage('route_map_loaded', routeId);
   const fallbackRoute = routeId ? routeHref(routeId, slug) : '/(tabs)/(routes)';
@@ -128,7 +135,8 @@ export default function MapScreen() {
   };
 
   const isSelectionModeInitial = isDynamicRoutingEnabled && initialMode === 'select-origin';
-  const [isSelectionMode, setIsSelectionMode] = useState<boolean>(isSelectionModeInitial);
+  const [selectionCancelled, setSelectionCancelled] = useState(false);
+  const isSelectionMode = isSelectionModeInitial && !selectionCancelled;
   const [selectedCoordinate, setSelectedCoordinate] = useState<MapCoordinate | null>(null);
   const [isConfirmingSelection, setIsConfirmingSelection] = useState<boolean>(false);
   const [showConsentModal, setShowConsentModal] = useState<boolean>(false);
@@ -208,11 +216,9 @@ export default function MapScreen() {
   };
 
   useEffect(() => {
-    if (!isDynamicRoutingEnabled && isSelectionMode) {
-      setIsSelectionMode(false);
-      setSelectedCoordinate(null);
-    }
-  }, [isDynamicRoutingEnabled, isSelectionMode]);
+    setSelectionCancelled(false);
+    setSelectedCoordinate(null);
+  }, [routeId, initialMode]);
 
   useEffect(() => {
     if (!isDynamicRoutingEnabled) {
@@ -281,8 +287,6 @@ export default function MapScreen() {
   useEffect(() => {
     if (trackingEnabled && trackingStatus === 'watching') AccessibilityInfo.announceForAccessibility('Acompanhamento em primeiro plano iniciado.');
   }, [trackingEnabled, trackingStatus]);
-  const routeDetail = useRouteDetailQuery(routeId);
-  const publicSlug = slug ?? routeDetail.data?.slug;
   useCanonicalRouteUrl(routeId, publicSlug, 'map');
   const destinationCover = routeDetail.data ? getRouteCoverImage(routeDetail.data) : undefined;
   const actorsQuery = useRouteActorsQuery(routeId, {
@@ -325,13 +329,14 @@ export default function MapScreen() {
 
   const handleCancelSelection = () => {
     setSelectedCoordinate(null);
-    setIsSelectionMode(false);
+    setSelectionCancelled(true);
     if (isSelectionModeInitial) {
       router.back();
     }
   };
 
   const executeRoutePreview = async (coord: MapCoordinate) => {
+    if (!isDynamicRoutingEnabled) return;
     setIsConfirmingSelection(true);
     setLocationFeedback(null);
     try {
@@ -638,7 +643,8 @@ export default function MapScreen() {
     );
   }
 
-  if (!isGoogleRoutesPreview && allPins.length === 0 && legend.every((item) => item.count === 0)) {
+  if (!isGoogleRoutesPreview && allPins.length === 0 && legend.every((item) => item.count === 0)
+      && !getRouteDrawing(mapPayload.geometry).lines.some((line) => line.length >= 2)) {
     return (
       <View style={styles.container}>
         <AppHeader
@@ -752,15 +758,21 @@ export default function MapScreen() {
           </View>
 
           {/* Category Filter Chips Bar */}
-          <View style={styles.filterBar}>
-            <CategoryFilters
-              categories={legend}
-              selectedCategory={selectedCategory}
-              onSelectCategory={(catSlug) => {
-                setSelectedCategory(catSlug);
-              }}
-            />
-          </View>
+          {allPins.length === 0 ? (
+            <Text style={styles.modeStatus} accessibilityLiveRegion="polite">
+              Não há pontos disponíveis para esta origem.
+            </Text>
+          ) : (
+            <View style={styles.filterBar}>
+              <CategoryFilters
+                categories={legend}
+                selectedCategory={selectedCategory}
+                onSelectCategory={(catSlug) => {
+                  setSelectedCategory(catSlug);
+                }}
+              />
+            </View>
+          )}
           {!cityModeAvailable && (
             <Text style={styles.modeStatus} accessibilityLiveRegion="polite">
               A visualização da cidade não está disponível para esta origem.
@@ -772,6 +784,7 @@ export default function MapScreen() {
         </>
       )}
 
+      <RouteSegmentLegend geometry={mapPayload.geometry} compact />
       {/* Interactive Map Area */}
       <View
         ref={mapRegionRef}
@@ -867,7 +880,7 @@ export default function MapScreen() {
           />
         )}
 
-        {!isSelectionMode && filteredPins.length === 0 && (
+        {!isSelectionMode && allPins.length > 0 && filteredPins.length === 0 && (
           <View style={styles.filteredEmpty} accessibilityLiveRegion="polite">
             <Text style={styles.filteredEmptyText}>Nenhum ponto neste modo ou filtro.</Text>
             <TouchableOpacity
@@ -914,7 +927,9 @@ export default function MapScreen() {
         )}
         {!isSelectionMode && userLocation && !isDynamicRoutingEnabled && (
           <View style={styles.estimateControl} accessibilityLiveRegion="polite">
-            <Text style={styles.estimateError}>Estimativa de trajeto indisponível neste ambiente.</Text>
+            <Text style={styles.estimateError}>{isFerryRoute
+              ? 'Use uma origem oficial para esta rota com balsa.'
+              : 'Estimativa de trajeto indisponível neste ambiente.'}</Text>
           </View>
         )}
 

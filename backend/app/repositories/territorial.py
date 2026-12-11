@@ -8,7 +8,7 @@ from typing import cast as typing_cast
 
 from geoalchemy2 import Geography, Geometry
 from geoalchemy2.functions import ST_X, ST_Y, ST_AsGeoJSON
-from sqlalchemy import and_, cast, func, or_, select
+from sqlalchemy import and_, cast, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from sqlalchemy.sql.elements import ColumnElement
@@ -148,6 +148,26 @@ class TerritorialRepository:
     # -------------------------------------------------------------------------
     # ECO-0504: Route Geometry & Map Payload
     # -------------------------------------------------------------------------
+
+    async def get_itinerary_segments(
+        self, route_id: uuid.UUID, origin_id: uuid.UUID | None
+    ) -> list[dict[str, Any]]:
+        query = text("""
+            WITH selected AS (
+                SELECT id FROM app_private.route_origins
+                WHERE route_id = :route_id
+                  AND (CAST(:origin_id AS uuid) IS NULL OR id = :origin_id)
+                ORDER BY sort_order, name, id LIMIT 1
+            )
+            SELECT s.id, s.route_origin_id, s.position, s.mode, s.start_name, s.end_name,
+                   s.distance_m, s.duration_s,
+                   extensions.st_asgeojson(s.geometry)::jsonb AS geojson
+            FROM app_private.route_itinerary_segments s
+            JOIN selected ON selected.id = s.route_origin_id
+            ORDER BY s.position
+        """)
+        result = await self.db.execute(query, {"route_id": route_id, "origin_id": origin_id})
+        return [dict(row) for row in result.mappings()]
 
     async def get_route_geometry(
         self,

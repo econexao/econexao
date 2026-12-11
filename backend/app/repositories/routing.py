@@ -22,6 +22,8 @@ class RoutingRepository:
             Route.id == route_id,
             Route.deleted_at.is_(None),
             Route.status == "active",
+            # A road-only preview cannot replace the required ferry transfer.
+            Route.slug != "rota-vila-socorro",
         )
         return typing_cast(uuid.UUID | None, await self.db.scalar(statement))
 

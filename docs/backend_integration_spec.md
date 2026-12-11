@@ -163,6 +163,7 @@ Todas as tabelas operacionais terão `id UUID`, `created_at`, `updated_at` e, qu
 | `routes` | `region_id`, `slug`, `title`, `summary`, `city`, `state_code`, `status`, `is_verified`, `verified_at`, `best_season`, `connectivity`, `road_access`, `payment_info`, `cover_media_id` |
 | `route_origins` | `route_id`, `code`, `name`, `description`, `location geography(Point)`, `distance_m`, `duration_s`, `sort_order` |
 | `route_geometries` | `route_origin_id`, `provider`, `geometry geography(LineString)`, `encoded_polyline`, `distance_m`, `duration_s`, `source_collected_at` |
+| `route_itinerary_segments` | Trechos por origem de Vila Socorro, ordem, modo, extremos, linha opcional da balsa, métricas e fonte conforme [ADR 0018](adr/0018-tapajos-trechos-e-reuso-staging.md) |
 | `route_alerts` | `route_id`, `title`, `message`, `severity`, `starts_at`, `ends_at`, `published_at`, `source`, `is_active` |
 | `actor_categories` | `slug`, `label`, `icon`, `color`, `sort_order` |
 | `actors` | `slug`, `name`, `description`, `category_id`, `sub_category`, `address`, `city`, `state_code`, `phone`, `email`, `instagram`, `website`, `opening_hours JSONB`, `payment_methods JSONB`, `location geography(Point)`, `green_badge_status`, `verification_status` |

@@ -187,6 +187,15 @@ class RouteDetailEnvelope(SchemaBase):
 # -----------------------------------------------------------------------------
 
 
+class RouteSegmentSchema(SchemaBase):
+    mode: Literal["road", "ferry"]
+    start_name: str
+    end_name: str
+    geojson: dict[str, Any] | None = None
+    distance_m: int | None = Field(default=None, ge=0)
+    duration_s: int | None = Field(default=None, ge=0)
+
+
 class RouteGeometrySchema(SchemaBase):
     model_config = ConfigDict(
         from_attributes=True,
@@ -196,6 +205,7 @@ class RouteGeometrySchema(SchemaBase):
     route_origin_id: uuid.UUID
     provider: str = "osrm"
     encoded_polyline: str | None = None
+    segments: list[RouteSegmentSchema] = Field(default_factory=list)
     geojson: dict[str, Any] | None = None
     distance_m: int | None = None
     duration_s: int | None = None

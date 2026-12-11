@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "total_migrations": 40,
-  "generated_at": "2026-12-03T19:19:21.698944+00:00",
-  "baseline_ref": "checkout local de staging com a migration de telemetria",
+  "total_migrations": 41,
+  "generated_at": "2026-12-11T11:46:50.165927+00:00",
+  "baseline_ref": "c1c7ed1 + ECO-2623",
   "migrations": [
     {
       "version": "20260811000000",
@@ -283,6 +283,13 @@
       "path": "supabase/migrations/20261203191021_aggregated_telemetry.sql",
       "bytes": 2054,
       "sha256": "eb99f3ac205ac9f2a00eb98e644b4b02a75344ab8c8f6485cf6111671f302c31"
+    },
+    {
+      "version": "20261211114110",
+      "filename": "20261211114110_route_itinerary_segments.sql",
+      "path": "supabase/migrations/20261211114110_route_itinerary_segments.sql",
+      "bytes": 1237,
+      "sha256": "3c6d3a4da33e319e5b8bec0db987bda72d0771991040f69609ac3eb03566d46a"
     }
   ]
 }

@@ -4,9 +4,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import MapScreen from '../../../app/route/[routeId]/map';
+import { segmentedGeometry } from './segmentedRoute.fixture';
 import {
   useActorCategoriesQuery,
   useRouteActorsQuery,
+  useRouteDetailQuery,
   useRouteMapQuery,
 } from '../../hooks/queries';
 import { hasValidLocationConsent, saveLocationConsent } from '../../auth/locationConsent';
@@ -178,6 +180,7 @@ describe('MapScreen actor sheet (ECO-0905)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (useRouteDetailQuery as jest.Mock).mockReturnValue({ data: { slug: 'rota-pindobal' } });
     (hasValidLocationConsent as jest.Mock).mockResolvedValue(true);
 
     (useRouter as jest.Mock).mockReturnValue({ push, back: jest.fn() });
@@ -565,6 +568,29 @@ describe('MapScreen actor sheet (ECO-0905)', () => {
     expect(cityTab.props.accessibilityState).toEqual({ selected: false, disabled: false });
     expect(root.find((node) => node.props.accessibilityLabel === 'Bounds ativos do mapa').props.children)
       .toBe(JSON.stringify({ min_lat: -2.7, max_lat: -2.5, min_lng: -55, max_lng: -54.8 }));
+  });
+
+  it('shows both roads without catalog pins and ignores custom-origin deep links for Vila Socorro', async () => {
+    (useRouteDetailQuery as jest.Mock).mockReturnValue({ data: { slug: 'rota-vila-socorro' } });
+    (useLocalSearchParams as jest.Mock).mockReturnValue({
+      routeId: 'route-vila', originId: 'map-selection-preview', mode: 'select-origin',
+    });
+    (useRouteMapQuery as jest.Mock).mockReturnValue({
+      data: {
+        route_id: 'route-vila', geometry: segmentedGeometry, pins: [], legend: [],
+        bounds: { min_lat: -2.7, max_lat: -2.5, min_lng: -55, max_lng: -54.8 },
+      },
+    });
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { currentRenderer = tree = TestRenderer.create(<MapScreen />); });
+    expect(useRouteMapQuery).toHaveBeenCalledWith('route-vila', { origin_id: undefined });
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Clicar no mapa para selecionar coordenada' })).toHaveLength(0);
+    expect(tree.root.findByProps({ accessibilityLabel: 'Bounds ativos do mapa' })).toBeDefined();
+    expect(tree.root.findAllByType(Text).some((node) => node.props.children === 'Não há pontos disponíveis para esta origem.')).toBe(true);
+    const toggle = tree.root.findByProps({ accessibilityLabel: 'Trechos da rota com balsa' });
+    await act(async () => toggle.props.onPress());
+    expect(JSON.stringify(tree.toJSON())).toContain('Rampa A');
+    expect(JSON.stringify(tree.toJSON())).toContain('5,1 km · ~10 min');
   });
 
   it('disables selection mode and ignores mode=select-origin when dynamicRouting is false (remediation ECO-2311)', async () => {

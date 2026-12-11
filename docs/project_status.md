@@ -351,23 +351,23 @@ A RECONCILIAR: 2 | ADIADA: 13 | BLOQUEADA: 4 | BLOQUEADA POR DADOS: 9 | CANCELAD
 - **Estado / horizonte / alteração:** BLOQUEADA POR DADOS / Versão do evento / NOVA.
 - **Dependências ou sucessoras:** ECO-2605, ECO-2611, conteúdo e revisão do owner, ECO-2622 (prova da segunda rota); independente das demais rotas.
 - **Conclusão / aceite:** Ficha/origens/percursos/modos de acesso revisados, atores pertinentes, categorias/tags/mídia/proveniência válidos; dry-run aprovado, carga autorizada em ambiente confirmado e conferência via API/Web. Não exige infraestrutura turística inexistente nem inventa conteúdo.
-- **Evidência e limite:** Owner prevê informações até sexta; insumo final e revisão ainda não conferidos.
+- **Evidência e limite:** [Cinco trechos terrestres](data/tapajos_vila_socorro.md) e 162 candidatos em simulação. Migration de trechos aplicada em staging em 11/12. Pendente confirmação da transferência e da chegada.
 - **Referência:** [direcionamento_versao_web_evento.md](direcionamento_versao_web_evento.md). **Commit:** Não vinculado.
 
 #### ECO-2624 — Preparar, importar e verificar rota: Ponta de Pedras
 
-- **Estado / horizonte / alteração:** BLOQUEADA POR DADOS / Versão do evento / NOVA.
+- **Estado / horizonte / alteração:** PARCIAL / Versão do evento / NOVA.
 - **Dependências ou sucessoras:** ECO-2605, ECO-2611, conteúdo e revisão do owner, ECO-2622 (prova da segunda rota); independente das demais rotas.
 - **Conclusão / aceite:** Ficha/origens/percursos/modos de acesso revisados, atores pertinentes, categorias/tags/mídia/proveniência válidos; dry-run aprovado, carga autorizada em ambiente confirmado e conferência via API/Web. Não exige infraestrutura turística inexistente nem inventa conteúdo.
-- **Evidência e limite:** Owner prevê informações até sexta; insumo final e revisão ainda não conferidos.
+- **Evidência e limite:** [Quatro origens e 144 locais de Pindobal](data/tapajos_acessos.md) no preflight de 11/12. Chegada de referência e capa aprovadas.
 - **Referência:** [direcionamento_versao_web_evento.md](direcionamento_versao_web_evento.md). **Commit:** Não vinculado.
 
-#### ECO-2625 — Preparar, importar e verificar rota: Eramanai (grafia a confirmar)
+#### ECO-2625 — Preparar, importar e verificar rota: Praia do Aramanaí
 
-- **Estado / horizonte / alteração:** BLOQUEADA POR DADOS / Versão do evento / NOVA.
+- **Estado / horizonte / alteração:** PARCIAL / Versão do evento / NOVA.
 - **Dependências ou sucessoras:** ECO-2605, ECO-2611, conteúdo e revisão do owner, ECO-2622 (prova da segunda rota); independente das demais rotas.
 - **Conclusão / aceite:** Ficha/origens/percursos/modos de acesso revisados, atores pertinentes, categorias/tags/mídia/proveniência válidos; dry-run aprovado, carga autorizada em ambiente confirmado e conferência via API/Web. Não exige infraestrutura turística inexistente nem inventa conteúdo.
-- **Evidência e limite:** Owner prevê informações até sexta; insumo final e revisão ainda não conferidos.
+- **Evidência e limite:** [Cinco origens e 91 locais de Pindobal](data/tapajos_acessos.md) no preflight de 11/12. Praça Brasil sem candidatos no corredor. Chegada de referência e capa aprovadas.
 - **Referência:** [direcionamento_versao_web_evento.md](direcionamento_versao_web_evento.md). **Commit:** Não vinculado.
 
 #### ECO-2626 — Preparar, importar e verificar rota: Praia do Massanori (Altamira/PA)
