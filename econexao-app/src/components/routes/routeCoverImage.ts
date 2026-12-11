@@ -92,9 +92,19 @@ const BUNDLED_MEDIA_LICENSE_LABELS: Record<string, string> = {
 };
 
 const galleryImageByPath = new Map<string, ImageSourcePropType>([
+  ['econexao-app/assets/images/maracana/maracana_orla.jpg', require('../../../assets/images/maracana/maracana_orla.jpg')],
+  ['econexao-app/assets/images/maracana/maracana_seca_2023.jpg', require('../../../assets/images/maracana/maracana_seca_2023.jpg')],
+  ['econexao-app/assets/images/maracana/maracana_charutinho_2019.jpg', require('../../../assets/images/maracana/maracana_charutinho_2019.jpg')],
   ['econexao-app/assets/images/joao_fona/orla_2018.jpg', require('../../../assets/images/joao_fona/orla_2018.jpg')],
   ['econexao-app/assets/images/joao_fona/solar_dos_brancos_2022.jpg', require('../../../assets/images/joao_fona/solar_dos_brancos_2022.jpg')],
   ['econexao-app/assets/images/joao_fona/praca_da_matriz_2017.jpg', require('../../../assets/images/joao_fona/praca_da_matriz_2017.jpg')],
+]);
+
+const routesWithEditorialRemoteGalleries = new Set([
+  'rota-recanto-do-cardoso',
+  'rota-xingu-praia-clube',
+  'rota-balneario-cupiuba',
+  'rota-praia-de-pajucara',
 ]);
 
 const bundledRouteGalleries = new Map<string, GalleryItem[]>(
@@ -124,12 +134,14 @@ const bundledRouteGalleries = new Map<string, GalleryItem[]>(
   ]),
 );
 
-function parseCoverCredit(rawCredit: string): Pick<GalleryItem, 'credit' | 'editNotice'> | undefined {
+function parseEditorialCredit(rawCredit: string, licenseCode: string): Pick<GalleryItem, 'credit' | 'editNotice' | 'aiEdited'> | undefined {
+  if (!Object.hasOwn(MEDIA_LICENSE_LABELS, licenseCode)) return;
   const lines = rawCredit.split(/\r?\n/);
-  if (lines.length !== 4 || lines.some(line => !line.trim())) return;
+  const expectedLines = licenseCode === 'CC-BY-4.0' ? 4 : 3;
+  if (lines.length !== expectedLines || lines.some(line => !line.trim())) return;
 
   const [author, url, editNotice, licenseUrl] = lines;
-  if (licenseUrl !== 'https://creativecommons.org/licenses/by/4.0/') return;
+  if (licenseUrl && licenseUrl !== 'https://creativecommons.org/licenses/by/4.0/') return;
   if (!/^https:\/\/[^/\s?#]+/.test(url) || /[\s\\]/.test(url)) return;
   try {
     const source = new URL(url);
@@ -138,7 +150,11 @@ function parseCoverCredit(rawCredit: string): Pick<GalleryItem, 'credit' | 'edit
     return;
   }
 
-  return { credit: { author, url, license: 'CC BY 4.0', licenseUrl }, editNotice };
+  return {
+    credit: { author, url, license: MEDIA_LICENSE_LABELS[licenseCode], ...(licenseUrl ? { licenseUrl } : {}) },
+    editNotice,
+    ...(editNotice.startsWith('Recriação ilustrativa com IA') ? { aiEdited: true } : {}),
+  };
 }
 
 const pedralStory = {
@@ -421,11 +437,22 @@ export const getRaizesXinguCoverImage = (route: RouteCover): ImageSourcePropType
 
 export const getRouteGalleryImages = (route: RouteGallery): GalleryItem[] => {
   if (route.gallery?.length) {
-    const remote = route.gallery.map((media, index) => ({
-      key: media.url,
-      source: { uri: media.derivatives?.card ?? media.url },
-      alt: media.alt_text || `Foto ${index + 1} da rota ${route.slug || ''}`.trim(),
-    }));
+    const hasEditorialGallery = routesWithEditorialRemoteGalleries.has(route.slug ?? '');
+    const remote = route.gallery.map((media, index) => {
+      const rawCredit = media.credit?.trim();
+      const editorial = hasEditorialGallery && rawCredit && media.license_code
+        ? parseEditorialCredit(rawCredit, media.license_code)
+        : undefined;
+      const cardUri = media.derivatives?.card ?? media.url;
+      const largeUri = media.derivatives?.hero ?? media.url;
+      return {
+        key: media.url,
+        source: { uri: cardUri },
+        ...(editorial && largeUri !== cardUri ? { fullSource: { uri: largeUri } } : {}),
+        alt: media.alt_text || `Foto ${index + 1} da rota ${route.slug || ''}`.trim(),
+        ...editorial,
+      };
+    });
 
     if (remote.length === 1 && route.gallery[0].url === route.cover_image_url) {
       const bundled = route.cover_image_url && route.slug ? bundledRouteGalleries.get(route.slug) : undefined;
@@ -433,7 +460,9 @@ export const getRouteGalleryImages = (route: RouteGallery): GalleryItem[] => {
         const media = route.gallery[0];
         const author = media.credit?.trim();
         const license = media.license_code ? MEDIA_LICENSE_LABELS[media.license_code] : undefined;
-        const coverCredit = author && media.license_code === 'CC-BY-4.0' ? parseCoverCredit(author) : undefined;
+        const coverCredit = author && media.license_code
+          ? parseEditorialCredit(author, media.license_code)
+          : undefined;
         const largeUri = media.derivatives?.hero ?? media.url;
         const cover: GalleryItem = {
           ...remote[0],
