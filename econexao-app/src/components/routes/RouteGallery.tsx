@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Animated,
   Image,
+  Linking,
   Modal,
   ScrollView,
   StatusBar,
@@ -208,6 +209,21 @@ export const RouteGallery: React.FC<{ route: RouteDetail }> = ({ route }) => {
           {activeImage && (
             <View style={styles.modalFooter}>
               <Text style={styles.modalCaption}>{activeImage.alt}</Text>
+              {activeImage.credit && (
+                <View style={styles.credits}>
+                  <Text style={styles.creditLink} accessibilityRole="link"
+                    onPress={() => Linking.openURL(activeImage.credit!.url)}>
+                    Edição por IA · Foto de {activeImage.credit.author}
+                  </Text>
+                  {activeImage.credit.license && (
+                    <Text style={styles.creditLink} accessibilityRole="link"
+                      onPress={() => Linking.openURL('https://creativecommons.org/licenses/' +
+                        activeImage.credit!.license!.slice(3).toLowerCase().replace(' ', '/') + '/')}>
+                      {activeImage.credit.license}
+                    </Text>
+                  )}
+                </View>
+              )}
             </View>
           )}
         </SafeAreaView>
@@ -307,6 +323,8 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
+  credits: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 12 },
+  creditLink: { color: '#ddd', textDecorationLine: 'underline', paddingVertical: 10, textAlign: 'center' },
   modalCaption: {
     ...theme.typography.bodyMd,
     color: '#ffffff',

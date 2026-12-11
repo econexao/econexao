@@ -54,6 +54,162 @@ const pontaDePedrasCoverImage = require('../../../assets/images/pontadepedras3.p
 const vilaSocorroCoverImage = require('../../../assets/images/vila-socorro-1.png');
 const aramanaiCoverImage = require('../../../assets/images/aramanai-1.png');
 
+type GalleryItem = {
+  key: string;
+  source: ImageSourcePropType;
+  alt: string;
+  credit?: { author: string; url: string; license?: string };
+};
+
+const alterGallery: GalleryItem[] = [
+  { key: 'amor-1', source: alterCoverImage, alt: 'Faixa de areia da Ilha do Amor vista de cima' },
+  {
+    key: 'amor-2',
+    source: require('../../../assets/images/tapajos_amor_02.jpg'),
+    alt: 'Barco branco de dois mastros diante da Ilha do Amor',
+    credit: {
+      author: 'Lais Castro',
+      url: 'https://commons.wikimedia.org/wiki/File:Ilha_do_Amor%2C_%C3%81lter_do_Ch%C3%A3o.JPG',
+      license: 'CC BY-SA 4.0',
+    },
+  },
+  {
+    key: 'amor-3',
+    source: require('../../../assets/images/tapajos_amor_03.jpg'),
+    alt: 'Ilha do Amor vista entre os galhos da orla de Alter do Chão',
+    credit: {
+      author: 'Juniorc 0111',
+      url: 'https://commons.wikimedia.org/wiki/File:Ilha_do_amor_%28_Alter_do_ch%C3%A3o_%29.jpg',
+      license: 'CC BY-SA 4.0',
+    },
+  },
+  {
+    key: 'amor-4',
+    source: require('../../../assets/images/tapajos_amor_04.jpg'),
+    alt: 'Luz alaranjada sobre o rio e quiosques em silhueta',
+    credit: {
+      author: 'idobi',
+      url: 'https://commons.wikimedia.org/wiki/File:Alter_do_Ch%C3%A3o_561a.jpg',
+      license: 'CC BY-SA 3.0',
+    },
+  },
+];
+
+const pontaDePedrasGallery: GalleryItem[] = [
+  { key: 'pedras-1', source: pontaDePedrasCoverImage, alt: 'Vista aérea da praia de Ponta de Pedras' },
+  {
+    key: 'pedras-2',
+    source: require('../../../assets/images/tapajos_pedras_02.jpg'),
+    alt: 'Rochas e banhistas na curva da praia de Ponta de Pedras',
+    credit: {
+      author: 'lubasi',
+      url: 'https://commons.wikimedia.org/wiki/File%3AA_dimens%C3%A3o_e_a_beleza_da_praia_de_Ponta_de_Pedras_-_Santar%C3%A9m_-_Par%C3%A1_-_Amazonia_-_Brasil_%284390761380%29.jpg',
+      license: 'CC BY-SA 2.0',
+    },
+  },
+  {
+    key: 'pedras-3',
+    source: require('../../../assets/images/tapajos_pedras_03.jpg'),
+    alt: 'Canoa ao lado de uma árvore diante das rochas',
+    credit: {
+      author: 'lubasi',
+      url: 'https://commons.wikimedia.org/wiki/File%3APraia_de_Ponta_de_Pedras_Santar%C3%A9m_Par%C3%A1_Brasil_%284389999419%29.jpg',
+      license: 'CC BY-SA 2.0',
+    },
+  },
+  {
+    key: 'pedras-4',
+    source: require('../../../assets/images/tapajos_pedras_04.jpg'),
+    alt: 'Sol e reflexo no Tapajós entre galhos escuros',
+    credit: {
+      author: 'lubasi',
+      url: 'https://commons.wikimedia.org/wiki/File:Por_do_sol_na_Praia_de_Ponta_de_Pedras_Santar%C3%A9m_Par%C3%A1_Amazonia_Brasil_(4494391574).jpg',
+      license: 'CC BY-SA 2.0',
+    },
+  },
+];
+
+const aramanaiGallery: GalleryItem[] = [
+  { key: 'aramanai-1', source: aramanaiCoverImage, alt: 'Igarapé entre a mata e a areia de Aramanaí' },
+  {
+    key: 'aramanai-2',
+    source: require('../../../assets/images/tapajos_aramanai_02.jpg'),
+    alt: 'Praia de Aramanaí vista entre árvores, com uma canoa à direita',
+    credit: {
+      author: 'Alirio Furtado',
+      url: 'https://commons.wikimedia.org/wiki/File:Praia_de_Aramana%C3%AD.jpg',
+      license: 'CC BY-SA 4.0',
+    },
+  },
+  {
+    key: 'aramanai-3',
+    source: require('../../../assets/images/tapajos_aramanai_03.jpg'),
+    alt: 'Vegetação aquática no Igarapé do Encanto durante a cheia',
+    credit: {
+      author: 'Corrêa, Gonçalves, Andrade e Costa',
+      url: 'https://www.redalyc.org/journal/6257/625764859011/html/',
+      license: 'CC BY 4.0',
+    },
+  },
+  {
+    key: 'aramanai-4',
+    source: require('../../../assets/images/tapajos_aramanai_04.jpg'),
+    alt: 'Pôr do sol entre nuvens sobre o Tapajós em Aramanaí',
+    credit: {
+      author: 'Alirio Furtado',
+      url: 'https://commons.wikimedia.org/wiki/File:P%C3%B4r_do_Sol_na_praia_de_Aramana%C3%AD.jpg',
+      license: 'CC BY-SA 4.0',
+    },
+  },
+];
+
+const vilaSocorroGallery: GalleryItem[] = [
+  { key: 'vila-1', source: vilaSocorroCoverImage, alt: 'Casa entre árvores na outra margem do lago em Vila Socorro' },
+  {
+    key: 'vila-2',
+    source: require('../../../assets/images/tapajos_vila_02.jpg'),
+    alt: 'Vista aérea de Vila Socorro com a igreja e o caminho até a margem',
+    credit: {
+      author: 'Agência Santarém',
+      url: 'https://santarem.pa.gov.br/noticias/infraestrutura-rural/prefeitura-de-santarem-abre-licitacao-para-construcao-de-drenagem-canaletas-dissipadores-pavimentacao-em-concreto-simples-calcada-e-grama-e-recuperacao-do-cais-em-escadaria-da-vila-socorro-qmue6s',
+    },
+  },
+  {
+    key: 'vila-3',
+    source: require('../../../assets/images/tapajos_vila_03.jpg'),
+    alt: 'Casa com telhado de barro e cerca de madeira na cheia',
+    credit: {
+      author: 'Katrine Bentes / Semtur',
+      url: 'https://santarem.pa.gov.br/noticias/turismo/vila-socorro-recebe-cursos-intensivos-de-culinaria-regional-e-turismo-de-base-comunitaria-3flk3p',
+    },
+  },
+  {
+    key: 'vila-4',
+    source: require('../../../assets/images/tapajos_vila_04.jpg'),
+    alt: 'Letreiro de Vila Socorro na entrada da comunidade',
+    credit: {
+      author: 'Semtur Santarém',
+      url: 'https://santarem.pa.gov.br/noticias/turismo/rumo-ao-lago-grande-saiba-como-chegar-a-vila-socorro-sede-do-ii-festival-gastronomico-e-turistico-ooze5z',
+    },
+  },
+];
+
+const tapajosGallery = (route: RouteCover) => {
+  if (route.slug === 'rota-alter-do-chao' || route.slug === 'rota-praia-do-amor' || route.id === 'preview-route-alter-do-chao') {
+    return alterGallery;
+  }
+  if (route.slug === 'rota-ponta-de-pedras' || route.id === 'preview-route-ponta-de-pedras') {
+    return pontaDePedrasGallery;
+  }
+  if (route.slug === 'rota-aramanai' || route.id === 'preview-route-aramanai') {
+    return aramanaiGallery;
+  }
+  if (route.slug === 'rota-vila-socorro' || route.id === 'preview-route-vila-socorro') {
+    return vilaSocorroGallery;
+  }
+  return undefined;
+};
+
 export const isPindobalRoute = (route: RouteCover) =>
   route.id === 'route-pindobal' ||
   route.slug === 'rota-pindobal' ||
@@ -110,31 +266,8 @@ export const getRouteCoverImage = (route: RouteCover): ImageSourcePropType | und
   if (isRaizesXinguRoute(route)) {
     return raizesXinguCoverImage;
   }
-  if (
-    route.slug === 'rota-alter-do-chao' ||
-    route.slug === 'rota-praia-do-amor' ||
-    route.id === 'preview-route-alter-do-chao'
-  ) {
-    return alterCoverImage;
-  }
-  if (
-    route.slug === 'rota-ponta-de-pedras' ||
-    route.id === 'preview-route-ponta-de-pedras'
-  ) {
-    return pontaDePedrasCoverImage;
-  }
-  if (
-    route.slug === 'rota-vila-socorro' ||
-    route.id === 'preview-route-vila-socorro'
-  ) {
-    return vilaSocorroCoverImage;
-  }
-  if (
-    route.slug === 'rota-aramanai' ||
-    route.id === 'preview-route-aramanai'
-  ) {
-    return aramanaiCoverImage;
-  }
+  const gallery = tapajosGallery(route);
+  if (gallery) return gallery[0].source;
 
   return route.cover_image_url ? { uri: route.cover_image_url } : undefined;
 };
@@ -157,7 +290,7 @@ export const getQuedaDaguaCoverImage = (route: RouteCover): ImageSourcePropType 
 export const getRaizesXinguCoverImage = (route: RouteCover): ImageSourcePropType | undefined =>
   isRaizesXinguRoute(route) ? raizesXinguCoverImage : undefined;
 
-export const getRouteGalleryImages = (route: RouteGallery) => {
+export const getRouteGalleryImages = (route: RouteGallery): GalleryItem[] => {
   if (route.gallery?.length) {
     return route.gallery.map((media, index) => ({
       key: media.url,
@@ -216,7 +349,7 @@ export const getRouteGalleryImages = (route: RouteGallery) => {
     }));
   }
 
-  return [];
+  return tapajosGallery(route) ?? [];
 };
 
 /**
