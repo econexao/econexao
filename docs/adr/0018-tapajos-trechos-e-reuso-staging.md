@@ -19,10 +19,14 @@ Rotas convencionais preservam o contrato e recebem uma lista vazia.
 
 ## Exceção aos ADRs 0006 e 0014
 
-Somente em **econexao-staging**, para `rota-ponta-de-pedras` e `rota-aramanai`,
+Somente em **econexao-staging**, para `rota-ponta-de-pedras`, `rota-aramanai`
+e `rota-vila-socorro`,
 o owner autorizou reaproveitar os locais de Pindobal que já estão públicos
 e dentro de 1.000 metros do percurso exibido, por origem. A autorização cobre
 vínculos novos, sem editar atores, suas fontes, seus estados ou a rota original.
+Em 11/12/2026 o owner estendeu expressamente a exceção a Vila Socorro,
+somente nos corredores terrestres, e confirmou a travessia de passageiros
+com troca de transporte em Aninduba e chegada na comunidade.
 
 Exigir UUID na ficha aprovada, vínculo vigente com origem pública de Pindobal,
 mesma região, coordenadas, tipo e categoria elegíveis, ausência de estado

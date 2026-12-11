@@ -14,6 +14,50 @@ from app.ingestion.staging_promotion_runner import TargetValidationError
 from app.models.domain import IngestionRun, Route
 from scripts import tapajos_package as packages
 from scripts import tapajos_staging as cli
+from scripts import tapajos_vila_socorro as vila
+
+
+async def test_vila_keeps_two_full_roads_and_an_unmapped_transfer() -> None:
+    package = packages.prepare("vila_socorro")
+    preview = await vila.inspect(None)
+    assert preview["segments_per_origin"] == 3
+    assert preview["derivatives"] == ["card", "hero", "thumb"]
+    assert preview["origins"] == list(packages.DEPARTURES)[:4]
+    db = AsyncMock()
+    for row, corridor in zip(package.snapshots, vila.road_lines(package.osrm), strict=True):
+        assert corridor["geometry"] == {
+            "type": "MultiLineString",
+            "coordinates": [
+                row["geometry"]["coordinates"],
+                package.osrm["onward"]["geometry"]["coordinates"],
+            ],
+        }
+        origin = uuid.uuid5(package.id, row["code"])
+        await vila.insert_trip(db, package, row["code"], origin)
+        first, transfer, last = [c.args[1] for c in db.execute.await_args_list[-3:]]
+        assert first["origin"] == transfer["origin"] == last["origin"] == origin
+        assert [first["position"], transfer["position"], last["position"]] == [1, 2, 3]
+        assert first["end_name"] == transfer["start_name"]
+        assert transfer["end_name"] == last["start_name"]
+        assert transfer["mode"] == "ferry"
+        assert transfer["duration_s"] is transfer["line"] is transfer["distance_m"] is None
+        assert json.loads(first["line"]) == row["geometry"]
+        assert json.loads(last["line"]) == package.osrm["onward"]["geometry"]
+    assert db.execute.await_count == 12
+    package.osrm["ferry"] = {"type": "LineString"}
+    with pytest.raises(ValueError, match="balsa"):
+        vila.validate_trip(package.route, package.osrm)
+
+
+@pytest.mark.parametrize("destination", ["ponta_de_pedras", "aramanai", "vila_socorro"])
+async def test_segment_changes_affect_only_vila_receipt(destination: str) -> None:
+    package = packages.prepare(destination)
+    db = AsyncMock()
+    db.scalars.return_value = []
+    await cli._state(db, package.id, lock=True)
+    statements = [str(c.args[0]) for c in db.scalars.await_args_list]
+    assert all(sql.endswith("FOR UPDATE") for sql in statements)
+    assert any("route_itinerary_segments" in sql for sql in statements) == package.multimodal
 
 
 @pytest.mark.parametrize(("name", "size"), [("ponta_de_pedras", 4), ("aramanai", 5)])

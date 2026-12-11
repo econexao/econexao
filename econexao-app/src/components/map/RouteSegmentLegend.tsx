@@ -29,6 +29,7 @@ export function RouteSegmentLegend({ geometry, compact = false }: {
           </View>
         );
       })}
+      <Text style={styles.text}>A balsa leva passageiros. Em Aninduba, troque de transporte para seguir até a vila. Confirme os horários antes de sair.</Text>
       <Text style={styles.text}>As linhas verdes mostram os trechos por estrada. Os marcadores azuis indicam o embarque e o desembarque da balsa.</Text>
     </View>
   );

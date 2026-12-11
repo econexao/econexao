@@ -8,9 +8,10 @@ from app.services.territorial import TerritorialService
 from scripts.tapajos_vila_socorro import inspect
 
 
-async def test_vila_socorro_stays_in_review_without_transport_evidence():
+async def test_vila_socorro_package_has_four_complete_passenger_itineraries():
     report = await inspect(None)
-    assert report["status"] == "draft" and report["blockers"]
+    assert report["status"] == "ready" and not report["blockers"]
+    assert report["segments_per_origin"] == 3
     assert report["origins"] == ["porto", "aeroporto", "rodoviaria", "parque_da_cidade"]
     assert report["derivatives"] == ["card", "hero", "thumb"]
 

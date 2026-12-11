@@ -1,19 +1,21 @@
-# Operação de Ponta de Pedras e Aramanaí em staging
+# Operação de Ponta de Pedras, Aramanaí e Vila Socorro em staging
 
-O [carregador](../../backend/scripts/tapajos_staging.py) aceita `ponta_de_pedras` e
-`aramanai`, uma por execução. Não altera Pindobal, Praia do Amor nem os cadastros regionais.
-A travessia de Vila Socorro requer outro fluxo. Não há migration neste carregador.
+O [carregador](../../backend/scripts/tapajos_staging.py) aceita `ponta_de_pedras`,
+`aramanai` e `vila_socorro`, uma por execução. Preserva Pindobal, Praia do Amor e os
+cadastros regionais. O [ADR 0018](../adr/0018-tapajos-trechos-e-reuso-staging.md)
+define a travessia de Vila Socorro e a exceção editorial para as três rotas.
 
 ## Verificação
 
-Em `backend`, use o ambiente Python 3.13 do projeto. A primeira chamada é local. As outras
-duas consultam o staging em transação somente leitura. Confirme o projeto ECOnexão e
+Em `backend`, use o ambiente Python 3.13 do projeto. A primeira chamada é local. As demais
+consultam o staging em transação somente leitura. Confirme o projeto ECOnexão e
 as credenciais operacionais antes de usar o arquivo de ambiente.
 
 ```powershell
 python -m scripts.tapajos_staging ponta_de_pedras
 python -m scripts.tapajos_staging ponta_de_pedras --env-file .env
 python -m scripts.tapajos_staging aramanai --env-file .env --review-ids
+python -m scripts.tapajos_staging vila_socorro --env-file .env --review-ids
 ```
 
 O retorno 0 indica sucesso do modo escolhido, 2 indica pendências e 1 indica falha.
@@ -22,8 +24,9 @@ Exige `access_verified`, geometria aprovada, capa com hash, licença, crédito, 
 e lista de UUIDs em `reviewed_actor_ids`. As imagens são processadas localmente em WebP.
 As linhas precisam corresponder às quatro origens de Santarém e, em Aramanaí, à Praça Brasil.
 
-O [SQL](../../backend/scripts/tapajos_corridors.sql) usa a região ativa `santarem-belterra`,
-linha simplificada em 0,0001° e `ST_DWithin` de 1.000 metros em `geography`.
+O [SQL](../../backend/scripts/tapajos_corridors.sql) usa a região ativa `santarem-belterra`
+e `ST_DWithin` de 1.000 metros em `geography`. Para as praias, a linha é simplificada em
+0,0001°. Em Vila Socorro, cada corredor usa as duas linhas terrestres integrais da API.
 O relatório distingue cadastros sem coordenadas, candidatos, elegíveis por escopo,
 publicados, vínculos revisados e rejeições. Um único vínculo reúne as flags das origens
 efetivas e a menor distância observada. Esses totais não representam a paginação nem os
@@ -34,13 +37,30 @@ estado editorial, vínculo com Pindobal e aptidão para revisão de legado. Não
 de contato. Esse relatório não concede autorização editorial.
 
 Por padrão, somente atores em estado `published` e revisados individualmente podem entrar.
-A alternativa `reuse_public_pindobal: true` no pacote exige decisão explícita do owner para
-o tratamento do legado em staging. Ela aceita exclusivamente UUIDs revisados que já tenham
+A opção `reuse_public_pindobal: true` aplica a decisão específica do owner no ADR 0018
+somente a estas três rotas em staging. Ela aceita exclusivamente UUIDs revisados que já tenham
 vínculo vigente com uma origem pública de Pindobal, sem estado editorial, com tipo compatível
 e fora de comércio de eventos e reconciliações ambíguas. Não promove o ator nem altera seu estado.
 Uma lista vazia ou um único UUID rejeitado bloqueia a operação. Consulte os ADRs
 [0006](../adr/0006-operacao-editorial-rbac.md), [0014](../adr/0014-governanca-fontes-retencao-e-publicacao.md)
 e [0015](../adr/0015-taxonomia-hierarquica-e-camadas-catalogo-territorial.md).
+
+## Travessia de Vila Socorro
+
+A [ficha](tapajos_vila_socorro.json) registra a confirmação de passageiros e troca de
+transporte pelo owner. O [arquivo histórico](tapajos_vila_socorro_trechos.json) mantém
+quatro trajetos até a Prainha, um trecho terrestre a partir do Porto do Aninduba e
+`ferry: null`. O [validador](../../backend/scripts/tapajos_vila_socorro.py) confere os
+dois pontos da transferência, a confirmação editorial, a fonte municipal e o aviso.
+Sem a [migration de segmentos](../../supabase/migrations/20261211114110_route_itinerary_segments.sql),
+o preflight ainda prevê o catálogo, mas bloqueia a carga. O carregador não aplica migrations.
+
+Cada uma das quatro origens recebe três registros ordenados, estrada, balsa e estrada.
+Os 12 segmentos integram o hash de estado apenas de Vila Socorro. A balsa fica sem
+geometria, duração ou distância. A origem fica sem métricas totais e sem linha única.
+O Publish Guard exige as quatro sequências completas e a correspondência entre as rampas.
+No app, confira os extremos da travessia, o aviso de troca de transporte e a ausência
+de recálculo dinâmico rodoviário.
 
 ## Aplicação e recuperação
 
@@ -77,4 +97,6 @@ node scripts/tapajos_rehearsal.mjs CAMINHO_DAS_DEPENDENCIAS_TEMPORARIAS
 
 O ensaio usa `@electric-sql/pglite` e `@electric-sql/pglite-postgis` externos ao checkout.
 Executa o SQL de corredores com tabelas reduzidas, pontos a 999, 1.000 e 1.001 metros,
-estados editoriais, vínculos arquivados e as nove linhas reais. Não testa o Storage remoto.
+estados editoriais, vínculos arquivados e as nove linhas das praias. Também executa a
+migration e o SQL de inserção de 12 segmentos de Vila Socorro, confere o Publish Guard
+e testa que o rio fique fora do corredor. O ensaio não acessa o Storage remoto.

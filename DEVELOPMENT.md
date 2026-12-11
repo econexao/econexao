@@ -7,6 +7,16 @@ O aplicativo Expo está em `econexao-app/` e o scaffold FastAPI está em
 um projeto remoto. Comandos Supabase continuam planejados até a conclusão das
 tasks ECO-0102, ECO-0103 e ECO-0107.
 
+## Rotas do Tapajós
+
+Para as ECO-2623, ECO-2624 e ECO-2625, consulte o
+[guia de carga e recuperação](docs/data/tapajos_loader.md) e o
+[ADR 0018](docs/adr/0018-tapajos-trechos-e-reuso-staging.md).
+Em `backend`, `python -m scripts.tapajos_staging vila_socorro` valida o
+pacote local. Acrescente `--env-file .env` para o preflight somente leitura
+após confirmar o projeto de staging. As outras fichas usam `ponta_de_pedras`
+e `aramanai`. A migration de trechos foi verificada em staging em 11/12/2026.
+
 ## Pré-requisitos
 
 - Node.js compatível com Expo SDK 54.
