@@ -137,8 +137,15 @@ describe('getRouteGalleryImages', () => {
     expect(getRouteGalleryImages({ slug: 'outra-rota' })).toHaveLength(0);
   });
 
-  it('provides the bundled hero image for Rota do Pedral gallery', () => {
-    expect(getRouteGalleryImages({ slug: 'rota-pedral' })).toHaveLength(1);
+  it('keeps the Pedral hero and three credited images for both IDs and slug', () => {
+    const items = getRouteGalleryImages({ slug: 'rota-pedral' });
+    expect(items).toHaveLength(4);
+    expect(items[0].source).toBe(getPedralCoverImage({ slug: 'rota-pedral' }));
+    expect(new Set(items.map(item => item.alt)).size).toBe(4);
+    expect(items.slice(1).every(item => item.credit?.url.startsWith('https://'))).toBe(true);
+    for (const id of ['route-pedral', 'a17a314a-0000-4000-8000-000000000002']) {
+      expect(getRouteGalleryImages({ id, gallery: [] })).toEqual(items);
+    }
   });
 
   it('provides the three bundled editorial photos for Praia do Massanori gallery', () => {
@@ -252,8 +259,18 @@ describe('getRoutePhotoCount', () => {
     expect(getRoutePhotoCount({ slug: 'rota-queda-dagua' })).toBe(3);
   });
 
-  it('returns 1 for bundled single-photo routes', () => {
-    expect(getRoutePhotoCount({ slug: 'rota-pedral' })).toBe(1);
+  it('supplements only a single matching Pedral cover and preserves editorial galleries', () => {
+    const route = { slug: 'rota-pedral', cover_image_url: 'https://example.test/cover.jpg' };
+    const cover = { url: route.cover_image_url, alt_text: 'Capa do Pedral' };
+    const other = { url: 'https://example.test/other.jpg' };
+    expect(getRoutePhotoCount(route)).toBe(4);
+    const items = getRouteGalleryImages({ ...route, gallery: [cover] });
+    expect(items).toEqual([
+      { key: cover.url, source: { uri: cover.url }, alt: cover.alt_text },
+      ...getRouteGalleryImages(route).slice(1),
+    ]);
+    expect(getRoutePhotoCount({ ...route, gallery: [other] })).toBe(1);
+    expect(getRoutePhotoCount({ ...route, gallery: [cover, other] })).toBe(2);
   });
 
   it.each(['alter-do-chao', 'praia-do-amor', 'ponta-de-pedras', 'vila-socorro', 'aramanai'])(
