@@ -46,7 +46,8 @@ export const RouteGallery: React.FC<{ route: RouteDetail }> = ({ route }) => {
 
   const activeImage = selectedImageIndex !== null ? images[selectedImageIndex] : null;
   const activeCredit = activeImage?.credit;
-  const sourceUrl = activeCredit?.url;
+  // Expo Router strips path segments containing parentheses as route groups.
+  const sourceUrl = activeCredit?.url?.replace(/\(/g, '%28').replace(/\)/g, '%29');
   const creditPrefix = activeCredit?.sourceTitle ? `${activeCredit.sourceTitle} · Foto de ` : 'Foto de ';
   const licenseUrl = getGalleryLicenseUrl(activeCredit);
   const aiEdited = activeImage?.aiEdited === true;
