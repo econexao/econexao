@@ -209,6 +209,18 @@ describe('getRouteGalleryImages', () => {
     ]);
   });
 
+  it('keeps Jamaraquá credits and adds three photos only to its single cover', () => {
+    const url = 'https://example.test/igarape.webp';
+    const route = { slug: 'rota-jamaraqua', cover_image_url: url };
+    expect(getRouteGalleryImages(route)).toEqual([]);
+    const photos = getRouteGalleryImages({ ...route, gallery: [{ url }] });
+    expect(photos).toHaveLength(4);
+    expect(photos.slice(1).map(item => item.credit?.license)).toEqual([
+      'CC BY 2.0', 'Uso autorizado', 'CC BY 2.0',
+    ]);
+    expect(getRouteGalleryImages({ ...route, gallery: [{ url: url + '?other' }] })).toHaveLength(1);
+  });
+
   it('scopes the João Fona complements to the canonical slug and a matching single cover', () => {
     const url = 'https://example.test/fona-cover.webp';
     const route = { slug: 'rota-centro-historico-joao-fona', cover_image_url: url };

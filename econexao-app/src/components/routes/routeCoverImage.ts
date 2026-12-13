@@ -92,6 +92,9 @@ const BUNDLED_MEDIA_LICENSE_LABELS: Record<string, string> = {
 };
 
 const galleryImageByPath = new Map<string, ImageSourcePropType>([
+  ['econexao-app/assets/images/jamaraqua/sumauma.jpg', require('../../../assets/images/jamaraqua/sumauma.jpg')],
+  ['econexao-app/assets/images/jamaraqua/canoagem.jpg', require('../../../assets/images/jamaraqua/canoagem.jpg')],
+  ['econexao-app/assets/images/jamaraqua/artesanato.jpg', require('../../../assets/images/jamaraqua/artesanato.jpg')],
   ['econexao-app/assets/images/maracana/maracana_orla.jpg', require('../../../assets/images/maracana/maracana_orla.jpg')],
   ['econexao-app/assets/images/maracana/maracana_seca_2023.jpg', require('../../../assets/images/maracana/maracana_seca_2023.jpg')],
   ['econexao-app/assets/images/maracana/maracana_charutinho_2019.jpg', require('../../../assets/images/maracana/maracana_charutinho_2019.jpg')],
@@ -101,6 +104,9 @@ const galleryImageByPath = new Map<string, ImageSourcePropType>([
 ]);
 
 const routesWithEditorialRemoteGalleries = new Set([
+  'rota-serra-piroca',
+  'rota-cachoeira-da-tatajuba',
+  'rota-jamaraqua',
   'rota-recanto-do-cardoso',
   'rota-xingu-praia-clube',
   'rota-balneario-cupiuba',
@@ -119,7 +125,7 @@ const bundledRouteGalleries = new Map<string, GalleryItem[]>(
         key: photo.bundle_path,
         source,
         alt: photo.alt_text,
-        capturedOn: photo.captured_on,
+        capturedOn: 'captured_on' in photo ? photo.captured_on : undefined,
         aiEdited: photo.ai_edited,
         editNotice: photo.ai_edit_notice,
         credit: {
@@ -127,7 +133,7 @@ const bundledRouteGalleries = new Map<string, GalleryItem[]>(
           sourceTitle: photo.source_title,
           url: photo.source_url,
           license: BUNDLED_MEDIA_LICENSE_LABELS[photo.license_code],
-          licenseUrl: photo.license_url,
+          licenseUrl: 'license_url' in photo ? photo.license_url : undefined,
         },
       };
     }),

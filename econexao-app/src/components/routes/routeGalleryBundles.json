@@ -70,5 +70,41 @@
       "ai_edited": false,
       "captured_on": "2019-05-11"
     }
+  ],
+  "rota-jamaraqua": [
+    {
+      "bundle_path": "econexao-app/assets/images/jamaraqua/sumauma.jpg",
+      "credit": "Leonardo Milano / Amazônia Real, via Wikimedia Commons (CC BY 2.0)",
+      "alt_text": "Visitante de costas diante das grandes raízes da sumaúma na Floresta Nacional do Tapajós.",
+      "license_code": "CC-BY-2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Flona_Tapaj%C3%B3s_(50534589468).jpg",
+      "ai_edit_notice": "Recorte quadrado e redimensionamento convencionais.",
+      "ai_edited": false,
+      "source_title": "Sumaúma na Flona do Tapajós",
+      "captured_on": "2020-10-18"
+    },
+    {
+      "bundle_path": "econexao-app/assets/images/jamaraqua/canoagem.jpg",
+      "credit": "Kaiara · Comunidade de Jamaraquá",
+      "alt_text": "Canoas e vegetação refletidas na água calma.",
+      "license_code": "PROPRIETARY",
+      "source_url": "https://www.kaiara.com.br/comunidade-de-jamaraqua",
+      "ai_edit_notice": "Recorte e redimensionamento convencionais, sem IA.",
+      "ai_edited": false,
+      "source_title": "Canoagem"
+    },
+    {
+      "bundle_path": "econexao-app/assets/images/jamaraqua/artesanato.jpg",
+      "credit": "Leonardo Milano / Amazônia Real, via Wikimedia Commons (CC BY 2.0)",
+      "alt_text": "Fileiras de colares com contas de diferentes cores e tamanhos feitas pelas artesãs de Jamaraquá.",
+      "license_code": "CC-BY-2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Reabertura_Flona_Tapaj%C3%B3s_(Foto_Leonardo_Miilano_Amaz%C3%B4nia_Real)_(50535465427).jpg",
+      "ai_edit_notice": "Recorte quadrado e redimensionamento convencionais.",
+      "ai_edited": false,
+      "source_title": "Artesanato de Jamaraquá",
+      "captured_on": "2020-10-17"
+    }
   ]
 }
